@@ -1,0 +1,52 @@
+/* src/admin/admin.css: styles for the admin pages */
+
+.admin-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+  margin-bottom: 1.5rem;
+}
+
+.admin-nav-left {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.admin-nav .admin-add-btn {
+  padding: 0.4rem 0.9rem;
+  border-radius: 6px;
+  background: #ffedd5;
+  color: #9a3412;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-nav .admin-add-btn:hover {
+  background: #fed7aa;
+}
+
+/* Form fields: layout.css only styles <input>, so style select and textarea too. */
+.admin-form {
+  max-width: 520px;
+}
+
+.admin-form select,
+.admin-form textarea {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-weight: 400;
+  background: #ffffff;
+}
+
+.admin-form textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.admin-success {
+  color: #065f46;
+}

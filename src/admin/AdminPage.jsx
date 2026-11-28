@@ -1,31 +1,50 @@
-// src/admin/AdminPage.jsx: PLACEHOLDER.
-// Route: /admin/*. The "/*" means Member 3 can define nested routes INSIDE this
-// component (e.g. /admin/pets, /admin/pets/new, /admin/requests) with
-// <Routes><Route path="pets" element={...} /></Routes>, without touching App.jsx.
+// src/admin/AdminPage.jsx
+// Route in App.jsx: admin/* -> everything under /admin is handled here.
+// Rule: <NavLink>/<Link> and navigate() use ABSOLUTE paths (/admin/...).
+//       <Route path="..."> inside <Routes> stays RELATIVE.
 
+import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { useAuth } from '../shared/AuthContext'
-import PlaceholderPage from '../shared/PlaceholderPage'
+import PetForm from './PetForm'
+import './admin.css'
+
+const navClass = ({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')
 
 export default function AdminPage() {
-  const { role, user } = useAuth()
+  const { user, role, loading } = useAuth()
+
+  if (loading) return <p>Loading...</p>
+
+  if (!user) return <Navigate to="/login" replace />
+  if (role !== 'admin') return <Navigate to="/" replace />
+
 
   return (
-    <PlaceholderPage title="Shelter admin" owner="Member 3" file="src/admin/AdminPage.jsx">
-      <p>
-        Current role: <code>{role ?? 'guest'}</code>
-        {user && (
-          <>
-            {' '}
-            · uid <code>{user.uid}</code>
-          </>
-        )}
-      </p>
-      <p>Listings, image upload, request management and dashboard go here.</p>
-      {role !== 'admin' && (
-        <p className="form-error">
-          Not an admin. Real access blocking (403) comes with the route guards (Member 1, Day 4).
-        </p>
-      )}
-    </PlaceholderPage>
+    <section>
+      <nav className="admin-nav" aria-label="Admin navigation">
+        <div className="admin-nav-left">
+          <NavLink to="/admin" end className={navClass}>
+            Dashboard
+          </NavLink>
+          <NavLink to="/admin/pets" end className={navClass}>
+            Listings
+          </NavLink>
+          <NavLink to="/admin/requests" className={navClass}>
+            Requests
+          </NavLink>
+        </div>
+
+        <Link to="/admin/pets/new" className="admin-add-btn">
+          Add pet
+        </Link>
+      </nav>
+
+      <Routes>
+        <Route index element={<p>Dashboard (coming later)</p>} />
+        <Route path="pets" element={<p>Listings (coming next)</p>} />
+        <Route path="pets/new" element={<PetForm />} />
+        <Route path="requests" element={<p>Requests (coming later)</p>} />
+      </Routes>
+    </section>
   )
 }
