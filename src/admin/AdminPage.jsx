@@ -6,7 +6,8 @@
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { useAuth } from '../shared/AuthContext'
 import PetForm from './PetForm'
-import './admin.css'
+import PetList from './PetList'
+import './Admin.css'
 
 const navClass = ({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')
 
@@ -41,7 +42,7 @@ export default function AdminPage() {
 
       <Routes>
         <Route index element={<p>Dashboard (coming later)</p>} />
-        <Route path="pets" element={<p>Listings (coming next)</p>} />
+        <Route path="pets" element={<PetList />} />
         <Route path="pets/new" element={<PetForm />} />
         <Route path="requests" element={<p>Requests (coming later)</p>} />
       </Routes>

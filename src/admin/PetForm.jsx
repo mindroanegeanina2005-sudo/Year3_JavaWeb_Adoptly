@@ -2,20 +2,22 @@
 // Form that adds a pet to the Firestore collection "pets".
 // (Firebase console -> Firestore Database -> Data -> pets)
 
+// The form is a wip
+// src/admin/PetForm.jsx
 import { useState } from 'react'
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
 import { db } from '../shared/firebase'
-import { ACTIVITY_LEVELS, SPECIES } from './petOptions'
+import { ACTIVITY_LEVELS, SPECIES } from './PetOptions'
 
 const emptyForm = {
   name: '',
   species: SPECIES[0].value,
   breed: '',
   ageMonths: 0,
-  location: '',
   temperament: '',
   activityLevel: ACTIVITY_LEVELS[1]?.value ?? ACTIVITY_LEVELS[0].value,
   description: '',
+  specialNeeds: '',
 }
 
 export default function PetForm() {
@@ -32,11 +34,19 @@ export default function PetForm() {
     setSaving(true)
     setMessage({ type: '', text: '' })
     try {
+      const { name, species, breed, temperament, activityLevel, description, specialNeeds } = form
+
       await addDoc(collection(db, 'pets'), {
-        ...form,
+        name,
+        species,
+        breed,
+        temperament,
+        activityLevel,
+        description,
+        specialNeeds: specialNeeds.trim() || null,
         ageMonths: Number(form.ageMonths),
-        status: 'available',
         imageUrls: [],
+        status: 'available',
         createdAt: serverTimestamp(),
       })
       setForm(emptyForm)
@@ -70,23 +80,17 @@ export default function PetForm() {
 
       <label>
         Breed
-        <input name="breed" value={form.breed} onChange={handleChange} />
+        <input name="breed" value={form.breed} onChange={handleChange} required />
       </label>
 
       <label>
         Age (months)
-        <input
-          name="ageMonths"
-          type="number"
-          min="0"
-          value={form.ageMonths}
-          onChange={handleChange}
-        />
+        <input name="ageMonths" type="number" min="0" value={form.ageMonths} onChange={handleChange} required />
       </label>
-      
+
       <label>
         Temperament
-        <input name="temperament" value={form.temperament} onChange={handleChange} />
+        <input name="temperament" value={form.temperament} onChange={handleChange} required />
       </label>
 
       <label>
@@ -101,8 +105,13 @@ export default function PetForm() {
       </label>
 
       <label>
+        Special needs
+        <input name="specialNeeds" value={form.specialNeeds} onChange={handleChange} />
+      </label>
+
+      <label>
         Description
-        <textarea name="description" value={form.description} onChange={handleChange} />
+        <textarea name="description" value={form.description} onChange={handleChange} required />
       </label>
 
       <button type="submit" className="btn" disabled={saving}>
@@ -110,9 +119,7 @@ export default function PetForm() {
       </button>
 
       {message.text && (
-        <p className={message.type === 'error' ? 'form-error' : 'admin-success'}>
-          {message.text}
-        </p>
+        <p className={message.type === 'error' ? 'form-error' : 'admin-success'}>{message.text}</p>
       )}
     </form>
   )
