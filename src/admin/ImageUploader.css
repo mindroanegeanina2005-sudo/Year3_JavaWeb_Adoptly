@@ -1,0 +1,80 @@
+/* src/admin/ImageUploader.css - styles for ImageUploader.jsx */
+.imgup-title {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.imgup-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 110px;
+  padding: 0.75rem;
+  border: 2px dashed #d1d5db;
+  border-radius: 8px;
+  background: #fafafa;
+  color: #6b7280;
+  text-align: center;
+  cursor: pointer;
+}
+
+.imgup-drop:hover,
+.imgup-drop.dragging {
+  border-color: #c2410c;
+  background: #fff7ed;
+}
+
+.imgup-grid {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 0.6rem;
+}
+
+.imgup-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.imgup-item img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.imgup-cover {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: #c2410c;
+  color: #ffffff;
+  font-size: 0.7rem;
+}
+
+.imgup-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.imgup-actions button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #b91c1c;
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.imgup-actions button:first-child:not(:last-child) {
+  color: #374151;
+}
