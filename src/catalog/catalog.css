@@ -204,10 +204,26 @@
   color: #4b5563;
 }
 
-.pet-card-image {
-  width: 100%;
-  height: 185px;
-  object-fit: cover;
+.pet-card-image-link {
+  display: block;
+  overflow: hidden;
   border-radius: 8px;
   background: #f3f4f6;
+}
+
+.pet-card-image {
+  display: block;
+  width: 100%;
+  height: 195px;
+  object-fit: cover;
+  object-position: 50% 22%;
+  border-radius: 8px;
+  background: #f3f4f6;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.pet-card-image-link:hover .pet-card-image,
+.pet-card-image-link:focus-visible .pet-card-image {
+  transform: scale(1.06);
+  box-shadow: 0 8px 18px rgba(17, 24, 39, 0.14);
 }

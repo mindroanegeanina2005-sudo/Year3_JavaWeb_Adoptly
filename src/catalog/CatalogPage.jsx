@@ -6,192 +6,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { collection, getDocs } from 'firebase/firestore'
 import { db } from '../shared/firebase'
 import { SPECIES } from '../shared/speciesInfo'
+import { SAMPLE_PETS } from '../shared/samplePets'
 import './catalog.css'
-
-const SAMPLE_PETS = [
-  {
-    id: 'sample-dog-1',
-    name: 'Luna',
-    species: 'dog',
-    breed: 'Golden Retriever Mix',
-    ageYears: 2,
-    activityLevel: 'high',
-    location: 'Timisoara',
-    status: 'available',
-    temperament: ['Friendly', 'Playful', 'Eager to learn'],
-    summary: 'Energetic companion who loves morning walks, fetch, and learning new tricks.',
-    images: ['/pets/golden.jpeg'],
-  },
-  {
-    id: 'sample-dog-2',
-    name: 'Max',
-    species: 'dog',
-    breed: 'Labrador Mix',
-    ageYears: 5,
-    activityLevel: 'medium',
-    location: 'Arad',
-    status: 'available',
-    temperament: ['Loyal', 'Gentle', 'Good with kids'],
-    summary: 'Steady adult dog who enjoys medium-length walks and relaxing beside his family.',
-    images: ['/pets/labrador.jpg'],
-  },
-  {
-    id: 'sample-dog-3',
-    name: 'Bella',
-    species: 'dog',
-    breed: 'Terrier Mix',
-    ageYears: 0.75,
-    activityLevel: 'high',
-    location: 'Timisoara',
-    status: 'available',
-    temperament: ['Curious', 'Energetic', 'Affectionate'],
-    summary: 'Young pup full of bounce who thrives with basic obedience and daily play.',
-    images: ['/pets/Terrier.jpeg'],
-  },
-  {
-    id: 'sample-cat-1',
-    name: 'Miso',
-    species: 'cat',
-    breed: 'Domestic Shorthair',
-    ageYears: 4,
-    activityLevel: 'low',
-    location: 'Timisoara',
-    status: 'available',
-    temperament: ['Calm', 'Affectionate', 'Independent'],
-    summary: 'Cozy indoor cat who enjoys sunny windowsills and quiet evenings.',
-    images: ['/pets/cat.jpeg'],
-  },
-  {
-    id: 'sample-cat-2',
-    name: 'Oliver',
-    species: 'cat',
-    breed: 'Tabby Mix',
-    ageYears: 2,
-    activityLevel: 'medium',
-    location: 'Lugoj',
-    status: 'available',
-    temperament: ['Playful', 'Social', 'Curious'],
-    summary: 'Lively tabby who loves wand toys, climbing perches, and greeting visitors.',
-    images: ['/pets/Tabby.jpeg'],
-  },
-  {
-    id: 'sample-cat-3',
-    name: 'Cleo',
-    species: 'cat',
-    breed: 'European Shorthair',
-    ageYears: 7,
-    activityLevel: 'low',
-    location: 'Timisoara',
-    status: 'available',
-    temperament: ['Mellow', 'Sweet', 'Low-key'],
-    summary: 'Gentle senior cat looking for a calm apartment and plenty of nap spots.',
-    images: ['/pets/Europeanshorthair.jpeg'],
-  },
-  {
-    id: 'sample-rabbit-1',
-    name: 'Clover',
-    species: 'rabbit',
-    breed: 'Holland Lop',
-    ageYears: 1,
-    activityLevel: 'medium',
-    location: 'Arad',
-    status: 'available',
-    temperament: ['Gentle', 'Curious', 'Quiet'],
-    summary: 'Soft-eared herbivore litter-trained for calm indoor floor time.',
-    images: ['/pets/rabbit.jpeg'],
-  },
-  {
-    id: 'sample-bird-1',
-    name: 'Pip',
-    species: 'bird',
-    breed: 'Cockatiel',
-    ageYears: 3,
-    activityLevel: 'medium',
-    location: 'Timisoara',
-    status: 'available',
-    temperament: ['Social', 'Vocal', 'Observant'],
-    summary: 'Cheerful whistler that bonds closely with attentive daily company.',
-    images: ['/pets/bird.jpeg'],
-  },
-  {
-    id: 'sample-bird-2',
-    name: 'Sunny',
-    species: 'bird',
-    breed: 'Lovebird',
-    ageYears: 1.5,
-    activityLevel: 'high',
-    location: 'Arad',
-    status: 'available',
-    temperament: ['Playful', 'Active', 'Affectionate'],
-    summary: 'Spirited little bird who loves shredding toys, bells, and out-of-cage time.',
-    images: ['/pets/Lovebird.jpeg'],
-  },
-  {
-    id: 'sample-bird-3',
-    name: 'Kiwi',
-    species: 'bird',
-    breed: 'Budgerigar (Budgie)',
-    ageYears: 4,
-    activityLevel: 'medium',
-    location: 'Timisoara',
-    status: 'available',
-    temperament: ['Gentle', 'Chatty', 'Observant'],
-    summary: 'Friendly budgie who enjoys soft chattering and calm perch sessions.',
-    images: ['/pets/Budgerigar.jpeg'],
-  },
-  {
-    id: 'sample-hamster-1',
-    name: 'Biscuit',
-    species: 'hamster',
-    breed: 'Syrian Hamster',
-    ageYears: 0.5,
-    activityLevel: 'medium',
-    location: 'Lugoj',
-    status: 'available',
-    temperament: ['Active at night', 'Curious', 'Compact'],
-    summary: 'Evening explorer who loves burrowing enrichment and a roomy wheel.',
-    images: ['/pets/hamster.jpeg'],
-  },
-  {
-    id: 'sample-horse-1',
-    name: 'Apollo',
-    species: 'horse',
-    breed: 'Warmblood Cross',
-    ageYears: 7,
-    activityLevel: 'high',
-    location: 'Timisoara',
-    status: 'available',
-    temperament: ['Steady', 'Responsive', 'Social'],
-    summary: 'Experienced gelding looking for pasture space and structured groundwork.',
-    images: ['/pets/horse.jpeg'],
-  },
-  {
-    id: 'sample-horse-2',
-    name: 'Willow',
-    species: 'horse',
-    breed: 'Quarter Horse',
-    ageYears: 10,
-    activityLevel: 'low',
-    location: 'Arad',
-    status: 'available',
-    temperament: ['Calm', 'Patient', 'Sure-footed'],
-    summary: 'Easygoing mare suited to relaxed trail rides and quiet paddock routines.',
-    images: ['/pets/QuarterHorse.jpeg'],
-  },
-  {
-    id: 'sample-horse-3',
-    name: 'Atlas',
-    species: 'horse',
-    breed: 'Hanoverian Mix',
-    ageYears: 4,
-    activityLevel: 'high',
-    location: 'Lugoj',
-    status: 'available',
-    temperament: ['Athletic', 'Smart', 'Forward'],
-    summary: 'Young horse with plenty of stamina ready for consistent training and space.',
-    images: ['/pets/Hanoverian.jpeg'],
-  },
-]
 
 const ACTIVITY_LABELS = {
   low: 'Low energy',
@@ -522,13 +338,19 @@ export default function CatalogPage() {
             return (
               <article key={pet.id} className="pet-card">
                 {Array.isArray(pet.images) && pet.images[0] && (
-                  <img
-                    src={pet.images[0]}
-                    alt={pet.name}
-                    className="pet-card-image"
-                    loading="lazy"
-                  />
-                )}
+  <Link
+    to={`/pets/${pet.id}`}
+    className="pet-card-image-link"
+    aria-label={`Open profile for ${pet.name}`}
+  >
+    <img
+      src={pet.images[0]}
+      alt={pet.name}
+      className="pet-card-image"
+      loading="lazy"
+    />
+  </Link>
+)}
 
                 <div className="pet-card-top">
                   <div>
