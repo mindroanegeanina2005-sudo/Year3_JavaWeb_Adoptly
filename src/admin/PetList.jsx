@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore'
 import { db } from '../shared/firebase'
-import { SPECIES, STATUSES } from './PetOptions'
+import { SPECIES, STATUSES } from '../shared/PetOptions'
 
 const labelOf = (list, value) => list.find((o) => o.value === value)?.label ?? value
 
@@ -45,17 +45,19 @@ export default function PetList() {
   return (
     <ul className="pet-list">
       {pets.map((pet) => {
+        const cover = pet.imageUrls?.[0] ?? pet.imageUrl
         const status = pet.status === 'available' || !pet.status ? 'open' : pet.status
         return (
           <li key={pet.id} className="pet-row">
-            {pet.imageUrl ? (
-              <img className="pet-row-img" src={pet.imageUrl} alt={pet.name} />
+            {cover ? (
+              <img className="pet-row-img" src={cover} alt={pet.name} />
             ) : (
               <div className="pet-row-img pet-row-noimg">No photo</div>
             )}
 
             <div className="pet-row-info">
               <strong>{pet.name}</strong>
+              {pet.petId && <span>{pet.petId}</span>}
               <span>{labelOf(SPECIES, pet.species)}</span>
             </div>
 

@@ -2,11 +2,11 @@
 
 const MAX_SIDE = 800 // px
 
-/**
- * Shrinks an image file and returns it as a Base64 JPEG data URL.
- * @param {File} file - The raw file from an input or drop zone.
- * @returns {Promise<string>}
- */
+
+//Shrinks an image file and returns it as a Base64 JPEG data URL.
+//file - The raw file from an input or drop zone.
+//returns {Promise<string>}
+
 export async function fileToSmallDataUrl(file) {
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
