@@ -33,7 +33,7 @@ const emptyForm = {
   name: '',
   species: SPECIES[0].value,
   breed: '',
-  ageMonths: 0,
+  age: 0,
   ...Object.fromEntries(TRAITS.map((t) => [t.name, defaultOf(t.options)])),
   description: '',
   specialNeeds: '',
@@ -72,7 +72,7 @@ export default function PetForm() {
           ...traits,
           description,
           specialNeeds: specialNeeds.trim() || null,
-          ageMonths: Number(form.ageMonths),
+          age: Number(form.age),
           imageUrls: images,
           status: 'available',
           createdAt: serverTimestamp(),
@@ -114,8 +114,8 @@ export default function PetForm() {
       </label>
 
       <label>
-        Age (months)
-        <input name="ageMonths" type="number" min="0" value={form.ageMonths} onChange={handleChange} required />
+        Age (years)
+        <input name="age" type="number" min="0" step="any" value={form.age} onChange={handleChange} required />
       </label>
 
       {TRAITS.map((t) => (
