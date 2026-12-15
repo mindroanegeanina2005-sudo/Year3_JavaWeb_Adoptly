@@ -11,7 +11,7 @@ const valid = {
   email: 'ana@example.com',
   password: 'secret1',
   address: 'Str. Lalelelor 12, Cluj',
-  phone: '+40 712-345-678',
+  phone: '0712345678',
 }
 
 describe('validateRegisterForm', () => {
@@ -30,6 +30,18 @@ describe('validateRegisterForm', () => {
     expect(Object.keys(errors)).toEqual([field])
   })
 
+  it('accepts names with diacritics, "-" and "."', () => {
+    expect(validateRegisterForm({ ...valid, fullName: 'Ș. Ionescu-Pop' })).toEqual({})
+  })
+
+  it.each(['.', '-.-', 'Ana2', 'Ana_Pop'])('rejects name %j', (fullName) => {
+    expect(Object.keys(validateRegisterForm({ ...valid, fullName }))).toEqual(['fullName'])
+  })
+
+  it.each(['.....', '12345'])('rejects address without a letter: %j', (address) => {
+    expect(Object.keys(validateRegisterForm({ ...valid, address }))).toEqual(['address'])
+  })
+
   it('rejects spaces-only name and address', () => {
     const errors = validateRegisterForm({ ...valid, fullName: '   ', address: '      ' })
     expect(Object.keys(errors).sort()).toEqual(['address', 'fullName'])
@@ -37,12 +49,13 @@ describe('validateRegisterForm', () => {
 })
 
 describe('validatePhone', () => {
-  it('rejects letters', () => {
-    expect(validatePhone('0712abc456')).not.toBe('')
-  })
+  it.each(['ddd', '0712abc456', '+40712345678', '0712 345 678', '0712-345-678', '123456'])(
+    'rejects %j',
+    (phone) => expect(validatePhone(phone)).not.toBe(''),
+  )
 
-  it('needs at least 7 digits, not just 7 characters', () => {
-    expect(validatePhone('+1- - -2')).not.toBe('')
+  it('accepts digits only, trimmed', () => {
+    expect(validatePhone(' 0712345678 ')).toBe('')
   })
 })
 
@@ -54,19 +67,18 @@ describe('validateLoginForm', () => {
 })
 
 describe('normalizeRegisterForm', () => {
-  it('trims fields, lowercases email, collapses phone spaces, keeps password', () => {
+  it('trims fields, lowercases email, keeps password', () => {
     const out = normalizeRegisterForm({
       ...valid,
       fullName: '  Ana Popescu ',
       email: '  Ana@Example.COM ',
-      phone: ' +40  712   345 678 ',
+      phone: ' 0712345678 ',
       password: ' pass word ',
     })
     expect(out).toEqual({
       ...valid,
       fullName: 'Ana Popescu',
       email: 'ana@example.com',
-      phone: '+40 712 345 678',
       password: ' pass word ',
     })
   })

@@ -2,13 +2,17 @@
 // Each validateX returns '' when valid, or a user-facing message.
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const PHONE_CHARS_RE = /^[\d+\s-]+$/
+// Letters (any language, e.g. ș, é), spaces, "-" and "."; must contain a letter.
+const NAME_RE = /^[\p{L} .-]+$/u
+const HAS_LETTER_RE = /\p{L}/u
+const PHONE_RE = /^\d{7,20}$/
 
 const clean = (v) => String(v ?? '').trim()
 
 export function validateFullName(v) {
   const s = clean(v)
-  return s.length >= 2 && s.length <= 80 ? '' : 'Please enter your full name.'
+  const ok = s.length >= 2 && s.length <= 80 && NAME_RE.test(s) && HAS_LETTER_RE.test(s)
+  return ok ? '' : 'Please enter your full name (letters, spaces, "-" and "." only).'
 }
 
 export function validateEmail(v) {
@@ -21,14 +25,12 @@ export function validatePassword(v) {
 
 export function validateAddress(v) {
   const s = clean(v)
-  return s.length >= 5 && s.length <= 200 ? '' : 'Please enter your address.'
+  const ok = s.length >= 5 && s.length <= 200 && HAS_LETTER_RE.test(s)
+  return ok ? '' : 'Please enter your address.'
 }
 
 export function validatePhone(v) {
-  const s = clean(v)
-  const digits = s.replace(/\D/g, '').length
-  const ok = PHONE_CHARS_RE.test(s) && s.length >= 7 && s.length <= 20 && digits >= 7
-  return ok ? '' : 'Please enter a valid phone number.'
+  return PHONE_RE.test(clean(v)) ? '' : 'Please enter a valid phone number (digits only).'
 }
 
 // Keeps only fields that have an error; {} means the form is valid.
@@ -65,6 +67,6 @@ export function normalizeRegisterForm(form) {
     email: clean(form.email).toLowerCase(),
     password: form.password,
     address: clean(form.address),
-    phone: clean(form.phone).replace(/\s+/g, ' '),
+    phone: clean(form.phone),
   }
 }
