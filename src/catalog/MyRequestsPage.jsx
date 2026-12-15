@@ -1,5 +1,5 @@
 // src/catalog/MyRequestsPage.jsx
-// Route: /my-requests. Real-time list of the logged-in adopter's meeting requests.
+// Route: /my-requests. Real-time list of the logged-in adopter's meeting requests from Firestore.
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -18,9 +18,6 @@ function formatCreatedDate(item) {
   if (typeof item.createdAt?.toDate === 'function') {
     return item.createdAt.toDate().toLocaleDateString()
   }
-  if (item.createdAtIso) {
-    return new Date(item.createdAtIso).toLocaleDateString()
-  }
   return 'Just now'
 }
 
@@ -29,19 +26,26 @@ export default function MyRequestsPage() {
 
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(Boolean(user?.uid))
-  const [dataSource, setDataSource] = useState('local')
+  const [errorMessage, setErrorMessage] = useState('')
 
   useEffect(() => {
-    if (!user?.uid) return
+    if (!user?.uid) {
+      setRequests([])
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setErrorMessage('')
 
     const unsubscribe = subscribeToAdopterRequests(user.uid, {
-      onData: (items, meta) => {
+      onData: (items) => {
         setRequests(items)
-        setDataSource(meta?.source || 'local')
+        setErrorMessage('')
         setLoading(false)
       },
-      onError: () => {
-        setDataSource('local')
+      onError: (err) => {
+        setErrorMessage(err?.message || 'Unable to load meeting requests from Firestore.')
         setLoading(false)
       },
     })
@@ -85,16 +89,15 @@ export default function MyRequestsPage() {
         </Link>
       </div>
 
-      {dataSource === 'local' && (
-        <div className="requests-notice" role="status">
-          Showing locally saved requests while Firestore is unconfigured or offline. When Firebase
-          is connected, status updates from shelter admins appear here live.
+      {errorMessage && (
+        <div className="requests-notice" role="alert">
+          Could not load meeting requests from Firestore: {errorMessage}
         </div>
       )}
 
       {loading ? (
         <div className="requests-empty">
-          <p>Loading your meeting requests...</p>
+          <p>Loading your meeting requests from Firestore...</p>
         </div>
       ) : requests.length === 0 ? (
         <div className="requests-empty">
@@ -134,7 +137,6 @@ export default function MyRequestsPage() {
                     <p className="request-meta">
                       {req.petSpecies && <span className="capitalize">{req.petSpecies}</span>}
                       {req.petBreed ? ` · ${req.petBreed}` : ''}
-                      {req.petLocation ? ` · ${req.petLocation}` : ''}
                     </p>
 
                     <dl className="request-details">

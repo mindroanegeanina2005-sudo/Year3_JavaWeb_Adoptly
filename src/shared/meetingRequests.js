@@ -1,9 +1,11 @@
 // src/shared/meetingRequests.js
-// Handles meeting request creation and real-time subscription (Firestore with localStorage fallback).
+// Handles meeting request creation in Firestore (`meetingRequests`), admin email notifications,
+// and real-time / one-time adopter request queries.
 
 import {
   addDoc,
   collection,
+  getDocs,
   onSnapshot,
   query,
   serverTimestamp,
@@ -11,42 +13,63 @@ import {
 } from 'firebase/firestore'
 import { db } from './firebase'
 
-const LOCAL_STORAGE_KEY = 'adoptly_meeting_requests_v1'
-const LOCAL_CHANGE_EVENT = 'adoptly:meeting-requests-updated'
+export const MEETING_REQUESTS_COLLECTION = 'meetingRequests'
 
-export function isDummyFirebaseConfig() {
-  const projectId = (import.meta.env.VITE_FIREBASE_PROJECT_ID || '').trim().toLowerCase()
-  return !projectId || projectId.includes('dummy') || projectId.includes('local')
+function getPetFirstImage(pet) {
+  if (!pet) return ''
+  if (Array.isArray(pet.imageUrls) && pet.imageUrls.length > 0) {
+    return pet.imageUrls[0]
+  }
+  if (Array.isArray(pet.images) && pet.images.length > 0) {
+    return pet.images[0]
+  }
+  return ''
 }
 
-function readLocalRequests() {
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
+async function notifyAdminByEmail(payload) {
+  const serviceId = (import.meta.env.VITE_EMAILJS_SERVICE_ID || '').trim()
+  const templateId = (import.meta.env.VITE_EMAILJS_TEMPLATE_ID || '').trim()
+  const publicKey = (import.meta.env.VITE_EMAILJS_PUBLIC_KEY || '').trim()
+  const adminEmail = (import.meta.env.VITE_ADMIN_NOTIFICATION_EMAIL || '').trim()
+
+  if (!serviceId || !templateId || !publicKey) {
+    return
+  }
+
+  const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      service_id: serviceId,
+      template_id: templateId,
+      user_id: publicKey,
+      template_params: {
+        to_email: adminEmail,
+        pet_name: payload.petName,
+        pet_id: payload.petId,
+        adopter_name: payload.adopterName,
+        adopter_email: payload.adopterEmail,
+        phone: payload.phone,
+        preferred_date: payload.preferredDate,
+        preferred_time_slot: payload.preferredTimeSlot,
+        notes: payload.notes || 'None',
+      },
+    }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Email notification failed with status ${response.status}`)
   }
 }
 
-function writeLocalRequests(requests) {
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(requests))
-    window.dispatchEvent(new Event(LOCAL_CHANGE_EVENT))
-  } catch {
-    // Ignore storage quota / private mode failures
-  }
-}
-
-function saveLocalRequest(payload) {
-  const existing = readLocalRequests()
-  const record = {
-    id: `local-req-${Date.now()}`,
-    ...payload,
-    createdAtIso: new Date().toISOString(),
-  }
-  writeLocalRequests([record, ...existing])
-  return record
+function sortRequestsNewestFirst(items) {
+  return [...items].sort((a, b) => {
+    const aTime = typeof a.createdAt?.toMillis === 'function' ? a.createdAt.toMillis() : 0
+    const bTime = typeof b.createdAt?.toMillis === 'function' ? b.createdAt.toMillis() : 0
+    return bTime - aTime
+  })
 }
 
 export async function createMeetingRequest({
@@ -56,63 +79,48 @@ export async function createMeetingRequest({
   preferredDate,
   preferredTimeSlot,
   phone,
-  notes,
+  notes = '',
 }) {
-  const cleanPayload = {
-    petId: pet.id,
-    petName: pet.name || 'Pet',
-    petSpecies: pet.species || '',
-    petBreed: pet.breed || '',
-    petImage: Array.isArray(pet.images) && pet.images[0] ? pet.images[0] : '',
-    petLocation: pet.location || 'Shelter',
-    adopterId: user.uid,
-    adopterName: (profile?.fullName || user.email || 'Adopter').trim(),
-    adopterEmail: (profile?.email || user.email || '').trim(),
-    adopterPhone: (phone || profile?.phone || '').trim(),
-    preferredDate: preferredDate.trim(),
-    preferredTimeSlot: preferredTimeSlot.trim(),
-    notes: notes.trim(),
+  if (!pet?.id) {
+    throw new Error('Missing pet information for meeting request.')
+  }
+  if (!user?.uid) {
+    throw new Error('User must be signed in to submit a meeting request.')
+  }
+
+  const adopterName = (profile?.fullName || user.displayName || user.email || 'Adopter').trim()
+  const adopterEmail = (user.email || profile?.email || '').trim()
+  const cleanPhone = (phone || profile?.phone || '').trim()
+  const cleanNotes = (notes || '').trim()
+
+  const requestData = {
+    petId: String(pet.id),
+    petName: String(pet.name || 'Pet'),
+    petSpecies: String(pet.species || ''),
+    petBreed: String(pet.breed || ''),
+    petImage: getPetFirstImage(pet),
+    adopterId: String(user.uid),
+    adopterName,
+    adopterEmail,
+    preferredDate: String(preferredDate).trim(),
+    preferredTimeSlot: String(preferredTimeSlot).trim(),
+    phone: cleanPhone,
+    notes: cleanNotes,
     status: 'pending',
   }
 
-  if (isDummyFirebaseConfig()) {
-    const saved = saveLocalRequest(cleanPayload)
-    return { id: saved.id, source: 'local' }
-  }
+  const docRef = await addDoc(collection(db, MEETING_REQUESTS_COLLECTION), {
+    ...requestData,
+    createdAt: serverTimestamp(),
+  })
 
   try {
-    const docRef = await Promise.race([
-      addDoc(collection(db, 'requests'), {
-        ...cleanPayload,
-        createdAt: serverTimestamp(),
-      }),
-      new Promise((_, reject) => {
-        setTimeout(() => reject(new Error('Firestore write timed out')), 1500)
-      }),
-    ])
-    return { id: docRef.id, source: 'firestore' }
-  } catch {
-    const saved = saveLocalRequest(cleanPayload)
-    return { id: saved.id, source: 'local' }
+    await notifyAdminByEmail({ ...requestData, id: docRef.id })
+  } catch (err) {
+    console.warn('Meeting request saved, but admin email could not be sent:', err)
   }
-}
 
-function sortRequestsNewestFirst(items) {
-  return [...items].sort((a, b) => {
-    const aTime =
-      typeof a.createdAt?.toMillis === 'function'
-        ? a.createdAt.toMillis()
-        : a.createdAtIso
-          ? Date.parse(a.createdAtIso)
-          : 0
-    const bTime =
-      typeof b.createdAt?.toMillis === 'function'
-        ? b.createdAt.toMillis()
-        : b.createdAtIso
-          ? Date.parse(b.createdAtIso)
-          : 0
-    return bTime - aTime
-  })
+  return { id: docRef.id, source: 'firestore' }
 }
 
 export function subscribeToAdopterRequests(adopterId, { onData, onError }) {
@@ -121,24 +129,12 @@ export function subscribeToAdopterRequests(adopterId, { onData, onError }) {
     return () => {}
   }
 
-  function emitLocal() {
-    const mine = readLocalRequests().filter((item) => item.adopterId === adopterId)
-    onData(sortRequestsNewestFirst(mine), { source: 'local' })
-  }
+  const q = query(
+    collection(db, MEETING_REQUESTS_COLLECTION),
+    where('adopterId', '==', String(adopterId)),
+  )
 
-  if (isDummyFirebaseConfig()) {
-    emitLocal()
-    window.addEventListener(LOCAL_CHANGE_EVENT, emitLocal)
-    window.addEventListener('storage', emitLocal)
-    return () => {
-      window.removeEventListener(LOCAL_CHANGE_EVENT, emitLocal)
-      window.removeEventListener('storage', emitLocal)
-    }
-  }
-
-  const q = query(collection(db, 'requests'), where('adopterId', '==', adopterId))
-
-  const unsubscribe = onSnapshot(
+  return onSnapshot(
     q,
     (snapshot) => {
       const docs = snapshot.docs.map((docSnap) => ({
@@ -148,10 +144,23 @@ export function subscribeToAdopterRequests(adopterId, { onData, onError }) {
       onData(sortRequestsNewestFirst(docs), { source: 'firestore' })
     },
     (err) => {
-      emitLocal()
       if (onError) onError(err)
     },
   )
+}
 
-  return unsubscribe
+export async function fetchAdopterMeetingRequests(adopterId) {
+  if (!adopterId) return []
+
+  const q = query(
+    collection(db, MEETING_REQUESTS_COLLECTION),
+    where('adopterId', '==', String(adopterId)),
+  )
+
+  const snapshot = await getDocs(q)
+  const docs = snapshot.docs.map((docSnap) => ({
+    id: docSnap.id,
+    ...docSnap.data(),
+  }))
+  return sortRequestsNewestFirst(docs)
 }

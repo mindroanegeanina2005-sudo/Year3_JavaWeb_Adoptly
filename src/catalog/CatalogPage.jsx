@@ -1,26 +1,20 @@
 // src/catalog/CatalogPage.jsx
-// Route: /pets. Supports search and filtering by species, activityLevel, age, and location.
+// Route: /pets. Supports search and filtering by species, age, and level traits.
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { collection, getDocs } from 'firebase/firestore'
 import { db } from '../shared/firebase'
 import { SPECIES } from '../shared/speciesInfo'
-import { SAMPLE_PETS } from '../shared/samplePets'
 import './catalog.css'
 
-const ACTIVITY_LABELS = {
-  low: 'Low energy',
-  medium: 'Moderate energy',
-  high: 'High energy',
-}
+const LEVEL_OPTIONS = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+]
 
-function isDummyFirebaseConfig() {
-  const projectId = (import.meta.env.VITE_FIREBASE_PROJECT_ID || '').trim().toLowerCase()
-  return !projectId || projectId.includes('dummy') || projectId.includes('local')
-}
-
-function getDocsWithTimeout(timeoutMs = 1200) {
+function getDocsWithTimeout(timeoutMs = 5000) {
   return Promise.race([
     getDocs(collection(db, 'pets')),
     new Promise((_, reject) => {
@@ -29,8 +23,32 @@ function getDocsWithTimeout(timeoutMs = 1200) {
   ])
 }
 
-function getAgeBucket(ageYears) {
-  const num = Number(ageYears)
+function getPetAgeValue(pet) {
+  if (pet.age !== undefined && pet.age !== null && pet.age !== '') {
+    return pet.age
+  }
+  return pet.ageYears
+}
+
+function getPetImages(pet) {
+  if (Array.isArray(pet.imageUrls) && pet.imageUrls.length > 0) {
+    return pet.imageUrls
+  }
+  if (Array.isArray(pet.images) && pet.images.length > 0) {
+    return pet.images
+  }
+  return []
+}
+
+function getPetPreviewText(pet) {
+  const raw = (pet.description || pet.summary || '').trim()
+  if (!raw) return ''
+  const words = raw.split(/\s+/)
+  return words.length > 28 ? `${words.slice(0, 28).join(' ')}…` : raw
+}
+
+function getAgeBucket(ageValue) {
+  const num = Number(ageValue)
   if (!Number.isFinite(num)) return 'unknown'
   if (num < 1) return 'young'
   if (num <= 5) return 'adult'
@@ -45,13 +63,17 @@ export default function CatalogPage() {
 
   const [pets, setPets] = useState([])
   const [loading, setLoading] = useState(true)
-  const [usingFallback, setUsingFallback] = useState(false)
+  const [firestoreError, setFirestoreError] = useState('')
 
   const [query, setQuery] = useState('')
   const [selectedSpecies, setSelectedSpecies] = useState(urlSpecies)
-  const [selectedActivity, setSelectedActivity] = useState(urlActivity)
   const [selectedAge, setSelectedAge] = useState('all')
-  const [selectedLocation, setSelectedLocation] = useState('all')
+  const [selectedActivity, setSelectedActivity] = useState(urlActivity)
+  const [selectedAffection, setSelectedAffection] = useState('all')
+  const [selectedAggression, setSelectedAggression] = useState('all')
+  const [selectedCuriosity, setSelectedCuriosity] = useState('all')
+  const [selectedSociability, setSelectedSociability] = useState('all')
+
   const [prevUrlFilters, setPrevUrlFilters] = useState({
     species: urlSpecies,
     activityLevel: urlActivity,
@@ -66,22 +88,15 @@ export default function CatalogPage() {
     setSelectedActivity(urlActivity)
   }
 
-  // Load pets from Firestore, falling back immediately to SAMPLE_PETS for dummy/local config or timeout
   useEffect(() => {
     let active = true
 
     async function loadPets() {
-      if (isDummyFirebaseConfig()) {
-        if (!active) return
-        setPets(SAMPLE_PETS)
-        setUsingFallback(true)
-        setLoading(false)
-        return
-      }
-
       setLoading(true)
+      setFirestoreError('')
+
       try {
-        const snapshot = await getDocsWithTimeout(1200)
+        const snapshot = await getDocsWithTimeout(5000)
         if (!active) return
 
         const docs = snapshot.docs.map((doc) => ({
@@ -89,17 +104,11 @@ export default function CatalogPage() {
           ...doc.data(),
         }))
 
-        if (docs.length > 0) {
-          setPets(docs)
-          setUsingFallback(false)
-        } else {
-          setPets(SAMPLE_PETS)
-          setUsingFallback(true)
-        }
-      } catch {
+        setPets(docs)
+      } catch (err) {
         if (!active) return
-        setPets(SAMPLE_PETS)
-        setUsingFallback(true)
+        setPets([])
+        setFirestoreError(err?.message || 'Unable to load pets from Firestore.')
       } finally {
         if (active) setLoading(false)
       }
@@ -111,29 +120,19 @@ export default function CatalogPage() {
     }
   }, [])
 
-  const locations = useMemo(() => {
-    const unique = new Set(
-      pets
-        .map((pet) => (pet.location || '').trim())
-        .filter(Boolean),
-    )
-    return Array.from(unique).sort()
-  }, [pets])
-
   const filteredPets = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
 
     return pets.filter((pet) => {
       const petSpecies = (pet.species || '').toLowerCase()
+      const petAgeBucket = getAgeBucket(getPetAgeValue(pet))
       const petActivity = (pet.activityLevel || '').toLowerCase()
-      const petLocation = (pet.location || '').trim()
-      const petAgeBucket = getAgeBucket(pet.ageYears)
+      const petAffection = (pet.affectionLevel || '').toLowerCase()
+      const petAggression = (pet.aggressionLevel || '').toLowerCase()
+      const petCuriosity = (pet.curiosityLevel || '').toLowerCase()
+      const petSociability = (pet.sociabilityLevel || '').toLowerCase()
 
       if (selectedSpecies !== 'all' && petSpecies !== selectedSpecies.toLowerCase()) {
-        return false
-      }
-
-      if (selectedActivity !== 'all' && petActivity !== selectedActivity.toLowerCase()) {
         return false
       }
 
@@ -141,7 +140,23 @@ export default function CatalogPage() {
         return false
       }
 
-      if (selectedLocation !== 'all' && petLocation !== selectedLocation) {
+      if (selectedActivity !== 'all' && petActivity !== selectedActivity.toLowerCase()) {
+        return false
+      }
+
+      if (selectedAffection !== 'all' && petAffection !== selectedAffection.toLowerCase()) {
+        return false
+      }
+
+      if (selectedAggression !== 'all' && petAggression !== selectedAggression.toLowerCase()) {
+        return false
+      }
+
+      if (selectedCuriosity !== 'all' && petCuriosity !== selectedCuriosity.toLowerCase()) {
+        return false
+      }
+
+      if (selectedSociability !== 'all' && petSociability !== selectedSociability.toLowerCase()) {
         return false
       }
 
@@ -150,9 +165,9 @@ export default function CatalogPage() {
           pet.name,
           pet.breed,
           pet.species,
-          pet.location,
           pet.summary,
-          ...(Array.isArray(pet.temperament) ? pet.temperament : []),
+          pet.description,
+          pet.specialNeeds,
         ]
           .filter(Boolean)
           .join(' ')
@@ -165,7 +180,17 @@ export default function CatalogPage() {
 
       return true
     })
-  }, [pets, query, selectedSpecies, selectedActivity, selectedAge, selectedLocation])
+  }, [
+    pets,
+    query,
+    selectedSpecies,
+    selectedAge,
+    selectedActivity,
+    selectedAffection,
+    selectedAggression,
+    selectedCuriosity,
+    selectedSociability,
+  ])
 
   function handleSpeciesChange(value) {
     setSelectedSpecies(value)
@@ -192,18 +217,24 @@ export default function CatalogPage() {
   function clearAllFilters() {
     setQuery('')
     setSelectedSpecies('all')
-    setSelectedActivity('all')
     setSelectedAge('all')
-    setSelectedLocation('all')
+    setSelectedActivity('all')
+    setSelectedAffection('all')
+    setSelectedAggression('all')
+    setSelectedCuriosity('all')
+    setSelectedSociability('all')
     setSearchParams({}, { replace: true })
   }
 
   const hasActiveFilters =
     Boolean(query.trim()) ||
     selectedSpecies !== 'all' ||
-    selectedActivity !== 'all' ||
     selectedAge !== 'all' ||
-    selectedLocation !== 'all'
+    selectedActivity !== 'all' ||
+    selectedAffection !== 'all' ||
+    selectedAggression !== 'all' ||
+    selectedCuriosity !== 'all' ||
+    selectedSociability !== 'all'
 
   return (
     <section className="catalog-page">
@@ -211,8 +242,7 @@ export default function CatalogPage() {
         <div>
           <h1>Pets for adoption</h1>
           <p className="catalog-subtitle">
-            Search by name, breed, or location, and filter companions by species, age, or energy
-            level.
+            Search by name or breed, and filter companions by species, age, or personality levels.
           </p>
         </div>
         <Link to="/species" className="btn btn-secondary">
@@ -220,10 +250,9 @@ export default function CatalogPage() {
         </Link>
       </div>
 
-      {usingFallback && (
-        <div className="catalog-notice" role="status">
-          Showing local sample pets while Firestore is unconfigured or empty. Any pets added to
-          the Firestore <code>pets</code> collection will appear automatically.
+      {firestoreError && (
+        <div className="catalog-notice" role="alert">
+          Could not load pets from Firestore: {firestoreError}
         </div>
       )}
 
@@ -234,7 +263,7 @@ export default function CatalogPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Name, breed, or trait..."
+            placeholder="Name, breed, or keyword..."
           />
         </label>
 
@@ -280,15 +309,60 @@ export default function CatalogPage() {
         </label>
 
         <label className="filter-field">
-          <span>Location</span>
+          <span>Affection level</span>
           <select
-            value={selectedLocation}
-            onChange={(e) => setSelectedLocation(e.target.value)}
+            value={selectedAffection}
+            onChange={(e) => setSelectedAffection(e.target.value)}
           >
-            <option value="all">All locations</option>
-            {locations.map((loc) => (
-              <option key={loc} value={loc}>
-                {loc}
+            <option value="all">Any affection</option>
+            {LEVEL_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="filter-field">
+          <span>Aggression level</span>
+          <select
+            value={selectedAggression}
+            onChange={(e) => setSelectedAggression(e.target.value)}
+          >
+            <option value="all">Any aggression</option>
+            {LEVEL_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="filter-field">
+          <span>Curiosity level</span>
+          <select
+            value={selectedCuriosity}
+            onChange={(e) => setSelectedCuriosity(e.target.value)}
+          >
+            <option value="all">Any curiosity</option>
+            {LEVEL_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="filter-field">
+          <span>Sociability level</span>
+          <select
+            value={selectedSociability}
+            onChange={(e) => setSelectedSociability(e.target.value)}
+          >
+            <option value="all">Any sociability</option>
+            {LEVEL_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>
@@ -315,7 +389,16 @@ export default function CatalogPage() {
 
       {loading ? (
         <div className="catalog-empty">
-          <p>Fetching available animals...</p>
+          <p>Fetching available animals from Firestore...</p>
+        </div>
+      ) : pets.length === 0 ? (
+        <div className="catalog-empty">
+          <h2>No pets found in Firestore</h2>
+          <p>
+            {firestoreError
+              ? 'Check your Firestore connection, project configuration, or security rules.'
+              : 'Add documents to the Firestore pets collection to display animals here.'}
+          </p>
         </div>
       ) : filteredPets.length === 0 ? (
         <div className="catalog-empty">
@@ -332,25 +415,26 @@ export default function CatalogPage() {
               (s) => s.id === (pet.species || '').toLowerCase(),
             )
             const speciesLabel = speciesMeta ? speciesMeta.label : pet.species || 'Pet'
-            const activityLabel =
-              ACTIVITY_LABELS[(pet.activityLevel || '').toLowerCase()] || pet.activityLevel
+            const ageValue = getPetAgeValue(pet)
+            const petImages = getPetImages(pet)
+            const previewDescription = getPetPreviewText(pet)
 
             return (
               <article key={pet.id} className="pet-card">
-                {Array.isArray(pet.images) && pet.images[0] && (
-  <Link
-    to={`/pets/${pet.id}`}
-    className="pet-card-image-link"
-    aria-label={`Open profile for ${pet.name}`}
-  >
-    <img
-      src={pet.images[0]}
-      alt={pet.name}
-      className="pet-card-image"
-      loading="lazy"
-    />
-  </Link>
-)}
+                {petImages[0] && (
+                  <Link
+                    to={`/pets/${pet.id}`}
+                    className="pet-card-image-link"
+                    aria-label={`Open profile for ${pet.name}`}
+                  >
+                    <img
+                      src={petImages[0]}
+                      alt={pet.name}
+                      className="pet-card-image"
+                      loading="lazy"
+                    />
+                  </Link>
+                )}
 
                 <div className="pet-card-top">
                   <div>
@@ -365,41 +449,21 @@ export default function CatalogPage() {
                   </span>
                 </div>
 
-                {pet.summary && <p className="pet-summary">{pet.summary}</p>}
+                {previewDescription && (
+                  <p className="pet-summary pet-card-description">{previewDescription}</p>
+                )}
 
-                <dl className="pet-details">
-                  {pet.ageYears !== undefined && pet.ageYears !== null && (
+                {ageValue !== undefined && ageValue !== null && ageValue !== '' && (
+                  <dl className="pet-details">
                     <div>
                       <dt>Age</dt>
                       <dd>
-                        {pet.ageYears < 1
-                          ? `${Math.round(Number(pet.ageYears) * 12)} mos`
-                          : `${pet.ageYears} ${Number(pet.ageYears) === 1 ? 'yr' : 'yrs'}`}
+                        {Number(ageValue) < 1
+                          ? `${Math.round(Number(ageValue) * 12)} mos`
+                          : `${ageValue} ${Number(ageValue) === 1 ? 'yr' : 'yrs'}`}
                       </dd>
                     </div>
-                  )}
-                  {activityLabel && (
-                    <div>
-                      <dt>Activity</dt>
-                      <dd>{activityLabel}</dd>
-                    </div>
-                  )}
-                  {pet.location && (
-                    <div>
-                      <dt>Location</dt>
-                      <dd>{pet.location}</dd>
-                    </div>
-                  )}
-                </dl>
-
-                {Array.isArray(pet.temperament) && pet.temperament.length > 0 && (
-                  <div className="pet-traits">
-                    {pet.temperament.map((trait) => (
-                      <span key={trait} className="pet-trait">
-                        {trait}
-                      </span>
-                    ))}
-                  </div>
+                  </dl>
                 )}
 
                 <div className="pet-card-actions">

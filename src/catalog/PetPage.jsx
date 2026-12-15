@@ -1,20 +1,19 @@
 // src/catalog/PetPage.jsx
-// Route: /pets/:petId. Shows full pet profile, gallery with zoom lightbox, and meeting request form.
+// Route: /pets/:petId. Shows full pet profile from Firestore, gallery with zoom lightbox, and meeting form.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { doc, getDoc } from 'firebase/firestore'
 import { db } from '../shared/firebase'
 import { useAuth } from '../shared/AuthContext'
-import { SAMPLE_PETS } from '../shared/samplePets'
 import { SPECIES } from '../shared/speciesInfo'
-import { createMeetingRequest, isDummyFirebaseConfig } from '../shared/meetingRequests'
+import { createMeetingRequest } from '../shared/meetingRequests'
 import './pet-profile.css'
 
-const ACTIVITY_LABELS = {
-  low: 'Low energy',
-  medium: 'Moderate energy',
-  high: 'High energy',
+const LEVEL_LABELS = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
 }
 
 const TIME_SLOTS = [
@@ -23,7 +22,7 @@ const TIME_SLOTS = [
   'Late afternoon (16:00 – 18:30)',
 ]
 
-function getDocWithTimeout(petRef, timeoutMs = 1200) {
+function getDocWithTimeout(petRef, timeoutMs = 5000) {
   return Promise.race([
     getDoc(petRef),
     new Promise((_, reject) => {
@@ -37,18 +36,55 @@ function getTomorrowDateInput() {
   return tomorrow.toISOString().split('T')[0]
 }
 
+function getPetImages(pet) {
+  if (Array.isArray(pet.imageUrls) && pet.imageUrls.length > 0) {
+    return pet.imageUrls
+  }
+  if (Array.isArray(pet.images) && pet.images.length > 0) {
+    return pet.images
+  }
+  return []
+}
+
+function getPetAgeValue(pet) {
+  if (pet.age !== undefined && pet.age !== null && pet.age !== '') {
+    return pet.age
+  }
+  return pet.ageYears
+}
+
+function formatLevel(value) {
+  if (!value) return null
+  const key = String(value).trim().toLowerCase()
+  return LEVEL_LABELS[key] || String(value)
+}
+
+function formatGender(value) {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
+}
+
+function formatKidsFriendly(value) {
+  if (typeof value === 'boolean') {
+    return value ? 'Yes' : 'No'
+  }
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase()
+    if (normalized === 'true' || normalized === 'yes') return 'Yes'
+    if (normalized === 'false' || normalized === 'no') return 'No'
+  }
+  return null
+}
+
 export default function PetPage() {
   const { petId } = useParams()
   const { user, profile, role } = useAuth()
 
-  const fallbackPet = useMemo(
-    () => SAMPLE_PETS.find((item) => item.id === petId) || null,
-    [petId],
-  )
-
-  const [pet, setPet] = useState(() => (isDummyFirebaseConfig() ? fallbackPet : null))
-  const [loading, setLoading] = useState(() => !isDummyFirebaseConfig())
-  const [usingFallback, setUsingFallback] = useState(() => isDummyFirebaseConfig())
+  const [pet, setPet] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [firestoreError, setFirestoreError] = useState('')
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const [isLightboxOpen, setIsLightboxOpen] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
@@ -66,33 +102,31 @@ export default function PetPage() {
     let active = true
 
     async function loadPet() {
-      if (isDummyFirebaseConfig()) {
-        if (!active) return
-        setPet(fallbackPet)
-        setUsingFallback(true)
-        setSelectedImageIndex(0)
-        setLoading(false)
+      setLoading(true)
+      setFirestoreError('')
+      setSelectedImageIndex(0)
+
+      if (!petId) {
+        if (active) {
+          setPet(null)
+          setLoading(false)
+        }
         return
       }
 
-      setLoading(true)
-      setSelectedImageIndex(0)
-
       try {
-        const snap = await getDocWithTimeout(doc(db, 'pets', petId), 1200)
+        const snap = await getDocWithTimeout(doc(db, 'pets', petId), 5000)
         if (!active) return
 
         if (snap.exists()) {
           setPet({ id: snap.id, ...snap.data() })
-          setUsingFallback(false)
         } else {
-          setPet(fallbackPet)
-          setUsingFallback(Boolean(fallbackPet))
+          setPet(null)
         }
-      } catch {
+      } catch (err) {
         if (!active) return
-        setPet(fallbackPet)
-        setUsingFallback(Boolean(fallbackPet))
+        setPet(null)
+        setFirestoreError(err?.message || 'Unable to load pet profile from Firestore.')
       } finally {
         if (active) setLoading(false)
       }
@@ -102,7 +136,7 @@ export default function PetPage() {
     return () => {
       active = false
     }
-  }, [petId, fallbackPet])
+  }, [petId])
 
   useEffect(() => {
     if (!isLightboxOpen) return
@@ -155,8 +189,8 @@ export default function PetPage() {
         preferredTimeSlot,
       })
       setNotes('')
-    } catch {
-      setFormError('Could not submit your meeting request. Please try again.')
+    } catch (err) {
+      setFormError(err?.message || 'Could not submit your meeting request. Please try again.')
     } finally {
       setSubmitting(false)
     }
@@ -171,7 +205,7 @@ export default function PetPage() {
           </Link>
         </p>
         <div className="pet-profile-card pet-profile-state">
-          <p>Loading pet profile...</p>
+          <p>Loading pet profile from Firestore...</p>
         </div>
       </section>
     )
@@ -186,10 +220,11 @@ export default function PetPage() {
           </Link>
         </p>
         <div className="pet-profile-card pet-profile-state">
-          <h1>Pet not found</h1>
+          <h1>{firestoreError ? 'Unable to load pet profile' : 'Pet not found'}</h1>
           <p>
-            We could not find a pet matching ID <code>{petId}</code>. It may have been adopted or
-            removed.
+            {firestoreError
+              ? `Could not load pet ${petId} from Firestore: ${firestoreError}`
+              : `We could not find a pet matching ID ${petId} in Firestore. It may have been adopted or removed.`}
           </p>
           <Link to="/pets" className="btn">
             Browse available pets
@@ -199,20 +234,33 @@ export default function PetPage() {
     )
   }
 
-  const images = Array.isArray(pet.images) && pet.images.length > 0 ? pet.images : []
+  const images = getPetImages(pet)
   const activeImage = images[selectedImageIndex] || images[0] || null
   const speciesKey = (pet.species || '').toLowerCase()
   const speciesMeta = SPECIES.find((s) => s.id === speciesKey)
   const speciesLabel = speciesMeta ? speciesMeta.label : pet.species || 'Pet'
-  const activityLabel =
-    ACTIVITY_LABELS[(pet.activityLevel || '').toLowerCase()] || pet.activityLevel || 'Not specified'
 
+  const rawAge = getPetAgeValue(pet)
+  const numericAge = Number(rawAge)
   const formattedAge =
-    pet.ageYears === undefined || pet.ageYears === null
+    rawAge === undefined || rawAge === null || rawAge === '' || !Number.isFinite(numericAge)
       ? 'Not specified'
-      : Number(pet.ageYears) < 1
-        ? `${Math.round(Number(pet.ageYears) * 12)} months`
-        : `${pet.ageYears} ${Number(pet.ageYears) === 1 ? 'year' : 'years'}`
+      : numericAge < 1
+        ? `${Math.round(numericAge * 12)} months`
+        : `${rawAge} ${numericAge === 1 ? 'year' : 'years'}`
+
+  const formattedGender = formatGender(pet.gender)
+  const formattedKidsFriendly = formatKidsFriendly(pet.kidsFriendly)
+  const adminPetId = pet.petId || pet.id
+
+  const personalityAndEnergyItems = [
+    { label: 'Activity level', value: formatLevel(pet.activityLevel) },
+    { label: 'Affection level', value: formatLevel(pet.affectionLevel) },
+    { label: 'Aggression level', value: formatLevel(pet.aggressionLevel) },
+    { label: 'Curiosity level', value: formatLevel(pet.curiosityLevel) },
+    { label: 'Sociability level', value: formatLevel(pet.sociabilityLevel) },
+    ...(formattedKidsFriendly ? [{ label: 'Safe for kids', value: formattedKidsFriendly }] : []),
+  ].filter((item) => Boolean(item.value))
 
   const isAvailable = (pet.status || 'available').toLowerCase() === 'available'
 
@@ -228,12 +276,6 @@ export default function PetPage() {
           </Link>
         )}
       </div>
-
-      {usingFallback && (
-        <div className="pet-profile-notice" role="status">
-          Showing local sample profile data while Firestore is unconfigured or offline.
-        </div>
-      )}
 
       <div className="pet-profile-card pet-profile-main">
         <div className="pet-gallery">
@@ -274,7 +316,7 @@ export default function PetPage() {
             <div className="pet-gallery-thumbs" role="group" aria-label="Pet photo gallery">
               {images.map((imgSrc, index) => (
                 <button
-                  key={`${imgSrc}-${index}`}
+                  key={`${index}`}
                   type="button"
                   onClick={() => setSelectedImageIndex(index)}
                   className={`pet-thumb-btn ${index === selectedImageIndex ? 'active' : ''}`}
@@ -307,29 +349,47 @@ export default function PetPage() {
               <dd>{formattedAge}</dd>
             </div>
             <div className="pet-spec-item">
-              <dt>Activity level</dt>
-              <dd>{activityLabel}</dd>
-            </div>
-            <div className="pet-spec-item">
-              <dt>Location</dt>
-              <dd>{pet.location || 'Shelter'}</dd>
-            </div>
-            <div className="pet-spec-item">
               <dt>Species</dt>
               <dd>{speciesLabel}</dd>
             </div>
+            {pet.breed && (
+              <div className="pet-spec-item">
+                <dt>Breed</dt>
+                <dd>{pet.breed}</dd>
+              </div>
+            )}
+            {formattedGender && (
+              <div className="pet-spec-item">
+                <dt>Gender</dt>
+                <dd>{formattedGender}</dd>
+              </div>
+            )}
+            {role === 'admin' && adminPetId && (
+              <div className="pet-spec-item">
+                <dt>Pet ID</dt>
+                <dd>{adminPetId}</dd>
+              </div>
+            )}
           </dl>
 
-          {Array.isArray(pet.temperament) && pet.temperament.length > 0 && (
+          {personalityAndEnergyItems.length > 0 && (
             <div className="pet-profile-section">
-              <h2>Temperament</h2>
-              <div className="pet-profile-traits">
-                {pet.temperament.map((trait) => (
-                  <span key={trait} className="pet-profile-trait">
-                    {trait}
-                  </span>
+              <h2>Personality &amp; energy levels</h2>
+              <dl className="pet-levels-grid">
+                {personalityAndEnergyItems.map((item) => (
+                  <div key={item.label} className="pet-level-card">
+                    <dt>{item.label}</dt>
+                    <dd>{item.value}</dd>
+                  </div>
                 ))}
-              </div>
+              </dl>
+            </div>
+          )}
+
+          {pet.specialNeeds && (
+            <div className="pet-profile-section">
+              <h2>Special needs</h2>
+              <p className="pet-profile-description">{pet.specialNeeds}</p>
             </div>
           )}
 
