@@ -1,7 +1,7 @@
 // src/App.jsx: route table. Anyone can add or change routes here
 // (admin sub-pages can also be nested routes inside AdminPage).
 
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './shared/AuthContext'
 import Layout from './shared/Layout'
 import HomePage from './shared/HomePage'
@@ -10,6 +10,7 @@ import NotFoundPage from './shared/NotFoundPage'
 import LoginPage from './auth/LoginPage'
 import RegisterPage from './auth/RegisterPage'
 import ProfilePage from './auth/ProfilePage'
+import { RedirectIfLoggedIn, RequireAdmin, RequireAuth } from './auth/guards'
 
 import QuizPage from './quiz/QuizPage'
 import ResultPage from './quiz/ResultPage'
@@ -33,19 +34,31 @@ export default function App() {
             <Route path="pets" element={<CatalogPage />} />
             <Route path="pets/:petId" element={<PetPage />} />
             <Route path="species" element={<SpeciesPage />} />
-            <Route path="my-requests" element={<MyRequestsPage />} />
 
             {/* Member 1: quiz + auth */}
             <Route path="quiz" element={<QuizPage />} />
             <Route path="quiz/result" element={<ResultPage />} />
-            <Route path="login" element={<LoginPage />} />
-            <Route path="register" element={<RegisterPage />} />
-            <Route path="profile" element={<ProfilePage />} />
 
-            {/* Member 3: admin (nested routes live inside AdminPage) */}
-            <Route path="admin/*" element={<AdminPage />} />
+            {/* Logged-in users only */}
+            <Route element={<RequireAuth />}>
+              <Route path="profile" element={<ProfilePage />} />
+              <Route path="my-requests" element={<MyRequestsPage />} />
+            </Route>
 
-            <Route path="*" element={<NotFoundPage />} />
+            {/* Admins only (Member 3: nested routes live inside AdminPage) */}
+            <Route element={<RequireAdmin />}>
+              <Route path="admin/*" element={<AdminPage />} />
+            </Route>
+
+            {/* Guests only */}
+            <Route element={<RedirectIfLoggedIn />}>
+              <Route path="login" element={<LoginPage />} />
+              <Route path="register" element={<RegisterPage />} />
+            </Route>
+
+            {/* Unknown addresses (and /admin for non-admins) all end up on /404 */}
+            <Route path="404" element={<NotFoundPage />} />
+            <Route path="*" element={<Navigate to="/404" replace />} />
           </Route>
         </Routes>
       </AuthProvider>
