@@ -4,7 +4,6 @@
 
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from './AuthContext'
-import DevRoleToggle from './DevRoleToggle'
 import './layout.css'
 
 const navClass = ({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')
@@ -84,7 +83,6 @@ export default function Layout() {
       <footer className="site-footer">
         <div className="container footer-inner">
           <span>© {new Date().getFullYear()} Adoptly · animal shelter</span>
-          <DevRoleToggle />
         </div>
       </footer>
     </div>

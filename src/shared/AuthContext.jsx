@@ -1,100 +1,116 @@
 // src/shared/AuthContext.jsx
-// ⚠️ MOCK VERSION. Member 1 will replace the inside with real Firebase Auth
-// (by Day 4). The exposed API stays EXACTLY the same, so keep using useAuth().
+// Real Firebase Auth + the users/{uid} profile document. Use it everywhere via useAuth():
 //
 //   const { user, profile, role, loading, login, register, logout } = useAuth()
 //
 //   user     { uid, email } | null       (null = guest)
-//   profile  users/{uid} document | null
+//   profile  users/{uid} document | null (live: updates when the document changes)
 //   role     "adopter" | "admin" | null  (null = guest)
-//   loading  boolean
+//   loading  boolean                     (true until auth AND the first profile read are done)
 //
-// Dev only: switch the mock role with the buttons in the footer.
+//   login(email, password)                              throws Error with a friendly message
+//   register({ email, password, fullName, address, phone })   always creates an "adopter"
+//   logout()
 
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth'
+import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore'
+import { auth, db } from './firebase'
+import { friendlyAuthError } from '../auth/authErrors'
 
 const AuthContext = createContext(null)
 
-const ROLE_STORAGE_KEY = 'mockRole'
-const MOCK_ROLES = ['guest', 'adopter', 'admin']
-
-// Fixed test identities. Members 2 and 3 can rely on these ids while the mock is active.
-const MOCK_USERS = {
-  adopter: { uid: 'test-adopter-1', email: 'adopter@test.com' },
-  admin: { uid: 'test-admin-1', email: 'admin@test.com' },
-}
-
-const MOCK_PROFILES = {
-  adopter: {
-    fullName: 'Test Adopter',
-    address: 'Str. Exemplu 1, Timisoara',
-    phone: '+40 700 000 001',
-    email: 'adopter@test.com',
-    role: 'adopter',
-    createdAt: null,
-  },
-  admin: {
-    fullName: 'Test Admin',
-    address: 'Adoptly Shelter, Timisoara',
-    phone: '+40 700 000 002',
-    email: 'admin@test.com',
-    role: 'admin',
-    createdAt: null,
-  },
-}
-
-function readStoredRole() {
-  try {
-    const stored = localStorage.getItem(ROLE_STORAGE_KEY)
-    return MOCK_ROLES.includes(stored) ? stored : 'adopter'
-  } catch {
-    return 'adopter'
-  }
-}
-
 export function AuthProvider({ children }) {
-  const [mockRole, setMockRoleState] = useState(readStoredRole)
+  const [user, setUser] = useState(null)
+  const [profile, setProfile] = useState(null)
+  const [loading, setLoading] = useState(true)
 
-  const setMockRole = useCallback((nextRole) => {
-    try {
-      localStorage.setItem(ROLE_STORAGE_KEY, nextRole)
-    } catch {
-      // localStorage can be unavailable (private mode); the role then lasts until refresh.
+  useEffect(() => {
+    let stopProfile = () => {}
+
+    const stopAuth = onAuthStateChanged(auth, (firebaseUser) => {
+      stopProfile()
+      stopProfile = () => {}
+
+      if (!firebaseUser) {
+        setUser(null)
+        setProfile(null)
+        setLoading(false)
+        return
+      }
+
+      setUser({ uid: firebaseUser.uid, email: firebaseUser.email })
+      // Wait for the profile, otherwise an admin is briefly seen as "adopter".
+      setLoading(true)
+      stopProfile = onSnapshot(
+        doc(db, 'users', firebaseUser.uid),
+        (snap) => {
+          // Right after register() the document doesn't exist yet; the next snapshot brings it.
+          setProfile(snap.exists() ? snap.data() : null)
+          setLoading(false)
+        },
+        (error) => {
+          console.error('[auth] profile listener failed', error)
+          setProfile(null)
+          setLoading(false)
+        },
+      )
+    })
+
+    return () => {
+      stopProfile()
+      stopAuth()
     }
-    setMockRoleState(nextRole)
   }, [])
 
-  // Mock implementations: same names and arguments as the real ones will have.
-  // login(email, password): any input "works" and logs you in as an adopter.
-  const login = useCallback(async () => {
-    setMockRole('adopter')
-  }, [setMockRole])
+  const login = useCallback(async (email, password) => {
+    try {
+      await signInWithEmailAndPassword(auth, email, password)
+    } catch (err) {
+      throw new Error(friendlyAuthError(err))
+    }
+  }, [])
 
-  // register({ email, password, fullName, address, phone }): always an adopter.
-  const register = useCallback(async () => {
-    setMockRole('adopter')
-  }, [setMockRole])
+  const register = useCallback(async ({ email, password, fullName, address, phone }) => {
+    let cred
+    try {
+      cred = await createUserWithEmailAndPassword(auth, email, password)
+      await setDoc(doc(db, 'users', cred.user.uid), {
+        fullName,
+        address,
+        phone,
+        email,
+        role: 'adopter', // never from the form: admins are made by hand in the console
+        createdAt: serverTimestamp(),
+      })
+    } catch (err) {
+      // Account created but profile not saved: remove the account so the same email works next try.
+      if (cred) {
+        await cred.user.delete().catch((deleteErr) => console.error('[auth] rollback failed', deleteErr))
+      }
+      throw new Error(friendlyAuthError(err))
+    }
+  }, [])
 
-  const logout = useCallback(async () => {
-    setMockRole('guest')
-  }, [setMockRole])
+  const logout = useCallback(() => signOut(auth), [])
 
-  const value = useMemo(() => {
-    const isGuest = mockRole === 'guest'
-    return {
-      user: isGuest ? null : MOCK_USERS[mockRole],
-      profile: isGuest ? null : MOCK_PROFILES[mockRole],
-      role: isGuest ? null : mockRole,
-      loading: false,
+  const value = useMemo(
+    () => ({
+      user,
+      profile,
+      role: user ? (profile?.role ?? 'adopter') : null,
+      loading,
       login,
       register,
       logout,
-      // Mock-only extras used by the dev toggle. Don't use these in feature code.
-      isMock: true,
-      mockRole,
-      setMockRole,
-    }
-  }, [mockRole, login, register, logout, setMockRole])
+    }),
+    [user, profile, loading, login, register, logout],
+  )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

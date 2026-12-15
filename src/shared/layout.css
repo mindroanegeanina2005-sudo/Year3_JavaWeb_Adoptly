@@ -103,36 +103,6 @@
   padding-bottom: 1rem;
 }
 
-/* Dev role toggle */
-.dev-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem 0.5rem;
-  border: 1px dashed #f59e0b;
-  border-radius: 6px;
-  background: #fffbeb;
-}
-
-.dev-toggle-label {
-  font-weight: 600;
-  color: #92400e;
-}
-
-.dev-toggle button {
-  padding: 0.15rem 0.5rem;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
-  background: #ffffff;
-  cursor: pointer;
-}
-
-.dev-toggle button.active {
-  background: #f59e0b;
-  border-color: #f59e0b;
-  color: #ffffff;
-}
-
 /* Shared helpers */
 .placeholder {
   padding: 1.5rem;
@@ -197,6 +167,17 @@
 
 .form-error {
   color: #b91c1c;
+  font-weight: 400;
+}
+
+.form-hint {
+  color: #6b7280;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.form input[aria-invalid='true'] {
+  border-color: #b91c1c;
 }
 
 .status-box {
