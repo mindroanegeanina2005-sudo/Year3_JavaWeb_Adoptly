@@ -4,6 +4,7 @@
 
 
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore'
 import { db } from '../shared/firebase'
 import { SPECIES, STATUSES } from '../shared/PetOptions'
@@ -64,9 +65,9 @@ export default function PetList() {
             <span className={`status-badge status-${status}`}>{labelOf(STATUSES, status)}</span>
 
             <div className="pet-row-actions">
-              <button type="button" className="row-btn" disabled title="Coming soon">
+              <Link to={`/admin/pets/${pet.id}/edit`} className="row-btn">
                 Edit
-              </button>
+              </Link>
               <button
                 type="button"
                 className="row-btn row-btn-danger"

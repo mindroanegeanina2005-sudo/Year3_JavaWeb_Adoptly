@@ -44,6 +44,7 @@ export default function AdminPage() {
         <Route index element={<p>Dashboard (coming later)</p>} />
         <Route path="pets" element={<PetList />} />
         <Route path="pets/new" element={<PetForm />} />
+        <Route path="pets/:id/edit" element={<PetForm />} />
         <Route path="requests" element={<p>Requests (coming later)</p>} />
       </Routes>
     </section>
