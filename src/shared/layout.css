@@ -167,6 +167,17 @@
 
 .form-error {
   color: #b91c1c;
+  font-weight: 400;
+}
+
+.form-hint {
+  color: #6b7280;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.form input[aria-invalid='true'] {
+  border-color: #b91c1c;
 }
 
 .status-box {

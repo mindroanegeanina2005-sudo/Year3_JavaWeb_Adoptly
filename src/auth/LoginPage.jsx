@@ -1,11 +1,11 @@
 // src/auth/LoginPage.jsx
-// DEMO (Member 1). Uses the mock login(). Replaced by the real form + validation
-// in main guide Step 5. Already follows the final behaviour: redirect back to the
-// page the user came from (location.state.from), otherwise to "/".
+// Real login. Redirects back to the page the user came from (location.state.from), otherwise to "/".
 
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../shared/AuthContext'
+import FormField from './FormField'
+import { validateLoginForm } from './validation'
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -14,19 +14,23 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [errors, setErrors] = useState({})
+  const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
 
   async function handleSubmit(event) {
     event.preventDefault()
-    setError('')
+    setFormError('')
+    const found = validateLoginForm({ email, password })
+    setErrors(found)
+    if (Object.keys(found).length > 0) return
+
     setBusy(true)
     try {
-      await login(email, password)
+      await login(email.trim().toLowerCase(), password)
       navigate(location.state?.from?.pathname || '/', { replace: true })
     } catch (err) {
-      setError(err.message)
-    } finally {
+      setFormError(err.message)
       setBusy(false)
     }
   }
@@ -34,30 +38,41 @@ export default function LoginPage() {
   return (
     <section>
       <h1>Log in</h1>
-      <p className="placeholder-meta">Demo: any email and password logs you in as the test adopter.</p>
 
       <form className="form" onSubmit={handleSubmit} noValidate>
-        <label>
-          Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-          />
-        </label>
-        {error && <p className="form-error">{error}</p>}
+        <FormField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          value={email}
+          error={errors.email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <FormField
+          id="password"
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          error={errors.password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        {formError && (
+          <p className="form-error" role="alert">
+            {formError}
+          </p>
+        )}
         <button type="submit" className="btn" disabled={busy}>
           {busy ? 'Logging in…' : 'Log in'}
         </button>
       </form>
 
       <p>
-        No account yet? <Link to="/register">Register</Link>
+        No account yet?{' '}
+        <Link to="/register" state={location.state}>
+          Register
+        </Link>
       </p>
     </section>
   )

@@ -1,34 +1,50 @@
 // src/auth/RegisterPage.jsx
-// DEMO (Member 1). Uses the mock register(). Real form + validation in main guide Step 5.
+// Creates a real account (always an "adopter"), then sends the user back where they came from.
 
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../shared/AuthContext'
+import FormField from './FormField'
+import { normalizeRegisterForm, validateRegisterForm } from './validation'
 
 const EMPTY_FORM = { fullName: '', email: '', password: '', address: '', phone: '' }
 
 export default function RegisterPage() {
   const { register } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [form, setForm] = useState(EMPTY_FORM)
-  const [error, setError] = useState('')
+  const [errors, setErrors] = useState({})
+  const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  function update(field) {
-    return (event) => setForm((current) => ({ ...current, [field]: event.target.value }))
+  function field(name) {
+    return {
+      id: name,
+      value: form[name],
+      error: errors[name],
+      onChange: (event) => {
+        const { value } = event.target
+        setForm((current) => ({ ...current, [name]: value }))
+        setErrors((current) => ({ ...current, [name]: '' }))
+      },
+    }
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
-    setError('')
+    setFormError('')
+    const found = validateRegisterForm(form)
+    setErrors(found)
+    if (Object.keys(found).length > 0) return
+
     setBusy(true)
     try {
-      await register(form)
-      navigate('/', { replace: true })
+      await register(normalizeRegisterForm(form))
+      navigate(location.state?.from?.pathname || '/', { replace: true })
     } catch (err) {
-      setError(err.message)
-    } finally {
+      setFormError(err.message)
       setBusy(false)
     }
   }
@@ -36,37 +52,34 @@ export default function RegisterPage() {
   return (
     <section>
       <h1>Create your account</h1>
-      <p className="placeholder-meta">Demo: nothing is saved yet; you become the test adopter.</p>
 
       <form className="form" onSubmit={handleSubmit} noValidate>
-        <label>
-          Full name
-          <input value={form.fullName} onChange={update('fullName')} autoComplete="name" />
-        </label>
-        <label>
-          Email
-          <input type="email" value={form.email} onChange={update('email')} autoComplete="email" />
-        </label>
-        <label>
-          Password
-          <input type="password" value={form.password} onChange={update('password')} autoComplete="new-password" />
-        </label>
-        <label>
-          Address
-          <input value={form.address} onChange={update('address')} autoComplete="street-address" />
-        </label>
-        <label>
-          Phone
-          <input type="tel" value={form.phone} onChange={update('phone')} autoComplete="tel" />
-        </label>
-        {error && <p className="form-error">{error}</p>}
+        <FormField label="Full name" autoComplete="name" {...field('fullName')} />
+        <FormField label="Email" type="email" autoComplete="email" {...field('email')} />
+        <FormField
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          hint="At least 6 characters"
+          {...field('password')}
+        />
+        <FormField label="Address" autoComplete="street-address" {...field('address')} />
+        <FormField label="Phone" type="tel" inputMode="numeric" autoComplete="tel" {...field('phone')} />
+        {formError && (
+          <p className="form-error" role="alert">
+            {formError}
+          </p>
+        )}
         <button type="submit" className="btn" disabled={busy}>
           {busy ? 'Creating account…' : 'Register'}
         </button>
       </form>
 
       <p>
-        Already have an account? <Link to="/login">Log in</Link>
+        Already have an account?{' '}
+        <Link to="/login" state={location.state}>
+          Log in
+        </Link>
       </p>
     </section>
   )
