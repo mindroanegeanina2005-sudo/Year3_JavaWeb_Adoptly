@@ -79,18 +79,46 @@ npm test          # unit tests (vitest)
 - **Console says `[firebase] Missing config values`:** `.env.local` is missing, misnamed (e.g. `.env.local.txt`) or has empty values. Fix it and restart `npm run dev`.
 - **"Firestore: ERROR ✖ · permission-denied":** the Firestore test-mode rules expired. In the Firebase console → Firestore → Rules, move the date in `timestamp.date(...)` forward and click Publish.
 
+### 5. Log in (and become an admin)
+
+Go to `/register` and create an account. Every new account is an **adopter**.
+To make someone an **admin**: Firebase console → Firestore → `users` → their document (id = their uid) → change `role` from `adopter` to `admin`. The app picks it up live, no re-login needed. The **Admin** area is at `/admin`; for anyone else it shows the 404 page.
+
+## Tech stack
+
+React 19 + Vite, React Router 7, Firebase (Auth + Firestore), Chart.js, oxlint, Vitest.
+No backend server: the browser talks to Firebase directly.
+
 ## Current state
 
-The app shell is done; most pages are placeholders to replace.
+| Area | Status |
+|---|---|
+| Register / login / logout | Done (real Firebase Auth) |
+| Route guards (logged-in only, admin only, guests only) | Done (`src/auth/guards.jsx`) |
+| Admin: add, edit, delete pets, list them | Done (`/admin/pets`, `/admin/pets/new`, `/admin/pets/:id/edit`) |
+| Admin: dashboard, meeting requests | Placeholder |
+| Catalog, pet page, species, my requests | Placeholder |
+| Quiz + result, profile page | Placeholder |
+| Emails | Not started |
 
-- **Firebase:** set up once in `src/shared/firebase.js`. Import from there: `import { auth, db, storage } from '../shared/firebase'`. Firestore is in test mode. **Storage is not enabled yet** (needs the Blaze plan), so image uploads don't work.
-- **Login is a mock.** `useAuth()` from `src/shared/AuthContext` returns `{ user, profile, role, loading, login, register, logout }`. Switch guest / adopter / admin with the dev toggle in the footer. Mock uids: `test-adopter-1`, `test-admin-1`. Real Firebase login will replace it with the same API.
-- **Routes** are in `src/App.jsx`. Pages are grouped by feature:
+## How things work (read before coding)
+
+- **Firebase** is initialised once in `src/shared/firebase.js`. Always import from there: `import { auth, db } from '../shared/firebase'`.
+- **Auth:** `useAuth()` from `src/shared/AuthContext` returns `{ user, profile, role, loading, login, register, logout }`. `role` is `"adopter"`, `"admin"` or `null` (guest). Wait for `loading` to be false before trusting it.
+- **Firestore collections:**
+  - `users/{uid}`: `fullName, address, phone, email, role, createdAt`.
+  - `pets/{petId}`: `name, species, breed, gender, age, kidsFriendly, activityLevel, aggressionLevel, sociabilityLevel, curiosityLevel, affectionLevel, description, specialNeeds, imageUrls, status, createdAt`. The ids are sequential, taken from `counters/pets`.
+- **Images:** Firebase Storage is not enabled (it needs the paid Blaze plan). Pet photos are shrunk to max 800px JPEG and stored as data URLs right inside the pet document (`imageUrls`, the first one is the cover). Keep them few and small: a Firestore document has a 1 MB limit.
+- **Dropdown values** (species, trait levels, statuses) live in `src/shared/PetOptions.js`. Use them instead of typing strings by hand.
+- **Firestore is in test mode:** there are no real security rules yet, and the rules expire (see Common problems).
+- **Tests** sit next to the code as `*.test.js` (see `src/auth/`).
+
+## Project structure
 
 | Folder | Built by | Routes |
 |---|---|---|
 | `src/shared/`, `src/auth/`, `src/quiz/`, `src/App.jsx` | Member 1 | `/`, `/login`, `/register`, `/profile`, `/quiz`, `/quiz/result` |
 | `src/catalog/` | Member 2 | `/pets`, `/pets/:petId`, `/species`, `/my-requests` |
-| `src/admin/` | Member 3 | `/admin/*` (add nested routes inside `AdminPage.jsx`) |
+| `src/admin/` | Member 3 | `/admin/*` (nested routes live inside `AdminPage.jsx`) |
 
-Everyone can change any file, including routes (`src/App.jsx`) and nav links (`src/shared/Layout.jsx`). Overwrite placeholders when you build the real page.
+Routes are in `src/App.jsx` and nav links are in `src/shared/Layout.jsx`. Anyone can change any file. When you build a real page, overwrite its placeholder.
