@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  normalizeProfileForm,
   normalizeRegisterForm,
   validateLoginForm,
   validatePhone,
+  validateProfileForm,
   validateRegisterForm,
 } from './validation'
 
@@ -80,6 +82,28 @@ describe('normalizeRegisterForm', () => {
       fullName: 'Ana Popescu',
       email: 'ana@example.com',
       password: ' pass word ',
+    })
+  })
+})
+
+describe('validateProfileForm', () => {
+  it('accepts a valid profile and ignores email/password', () => {
+    expect(validateProfileForm({ fullName: valid.fullName, address: valid.address, phone: valid.phone })).toEqual({})
+  })
+
+  it('flags bad fields', () => {
+    expect(Object.keys(validateProfileForm({ fullName: 'A', address: 'abc', phone: '12' }))).toEqual([
+      'fullName',
+      'address',
+      'phone',
+    ])
+  })
+
+  it('normalizes to trimmed name, address and phone only', () => {
+    expect(normalizeProfileForm({ ...valid, fullName: '  Ana  ', phone: ' 0712345678 ' })).toEqual({
+      fullName: 'Ana',
+      address: valid.address,
+      phone: '0712345678',
     })
   })
 })

@@ -10,6 +10,7 @@
 //
 //   login(email, password)                              throws Error with a friendly message
 //   register({ email, password, fullName, address, phone })   always creates an "adopter"
+//   updateProfile({ fullName, address, phone })        throws Error with a friendly message
 //   logout()
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
@@ -19,7 +20,7 @@ import {
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth'
-import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore'
+import { doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { friendlyAuthError } from '../auth/authErrors'
 
@@ -97,6 +98,18 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
+  // Only these three fields: role and email are never written from the client here.
+  const updateProfile = useCallback(
+    async ({ fullName, address, phone }) => {
+      try {
+        await updateDoc(doc(db, 'users', user.uid), { fullName, address, phone })
+      } catch (err) {
+        throw new Error(friendlyAuthError(err))
+      }
+    },
+    [user],
+  )
+
   const logout = useCallback(() => signOut(auth), [])
 
   const value = useMemo(
@@ -107,9 +120,10 @@ export function AuthProvider({ children }) {
       loading,
       login,
       register,
+      updateProfile,
       logout,
     }),
-    [user, profile, loading, login, register, logout],
+    [user, profile, loading, login, register, updateProfile, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
