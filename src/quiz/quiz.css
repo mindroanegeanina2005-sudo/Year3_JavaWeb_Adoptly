@@ -1,0 +1,55 @@
+.quiz-page {
+  max-width: 680px;
+}
+
+.quiz-start {
+  font-size: 1.1rem;
+  padding: 0.75rem 1.5rem;
+}
+
+.quiz-about {
+  margin-top: 2rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.quiz-about h2 {
+  margin-top: 0;
+}
+
+.quiz-progress {
+  color: #6b7280;
+  margin-bottom: 0.4rem;
+}
+
+.quiz-bar {
+  width: 100%;
+  accent-color: #ea580c;
+}
+
+.quiz-question {
+  margin: 1.5rem 0;
+  padding: 0;
+  border: none;
+}
+
+.quiz-question legend {
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+.quiz-options {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.quiz-back {
+  border: none;
+  background: none;
+  color: #c2410c;
+  cursor: pointer;
+  padding: 0;
+}

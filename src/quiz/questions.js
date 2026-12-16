@@ -20,3 +20,10 @@ export const QUESTIONS = [
   { id: 11, trait: 'sociability', text: 'I feel energised after spending time in a big group of people.' },
   { id: 12, trait: 'calmness', text: 'I prefer a predictable routine over surprises.' },
 ]
+
+// answers: { [questionId]: 1..5 } -> { [trait]: 0..10 }. Two answers per trait sum to 2..10.
+export function scoreTraits(answers) {
+  const sums = Object.fromEntries(TRAITS.map((t) => [t, 0]))
+  for (const q of QUESTIONS) sums[q.trait] += answers[q.id]
+  return Object.fromEntries(TRAITS.map((t) => [t, (sums[t] - 2) * 1.25]))
+}
