@@ -110,12 +110,12 @@ describe('validateProfileForm', () => {
 })
 
 describe('validateEmailChangeForm', () => {
-  it('accepts a new email with a password', () => {
-    expect(validateEmailChangeForm({ newEmail: 'new@example.com', password: 'x' }, 'ana@example.com')).toEqual({})
+  it('accepts a new email', () => {
+    expect(validateEmailChangeForm({ newEmail: 'new@example.com' }, 'ana@example.com')).toEqual({})
   })
 
-  it('rejects the current email (any case), a bad email and a missing password', () => {
-    expect(Object.keys(validateEmailChangeForm({ newEmail: ' ANA@example.com ', password: 'x' }, 'ana@example.com'))).toEqual(['newEmail'])
-    expect(Object.keys(validateEmailChangeForm({ newEmail: 'nope', password: '' }, 'ana@example.com'))).toEqual(['newEmail', 'password'])
+  it('rejects the current email (any case) and a bad email', () => {
+    expect(Object.keys(validateEmailChangeForm({ newEmail: ' ANA@example.com ' }, 'ana@example.com'))).toEqual(['newEmail'])
+    expect(Object.keys(validateEmailChangeForm({ newEmail: 'nope' }, 'ana@example.com'))).toEqual(['newEmail'])
   })
 })

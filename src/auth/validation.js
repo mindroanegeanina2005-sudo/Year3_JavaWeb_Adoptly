@@ -65,11 +65,10 @@ export function normalizeProfileForm(form) {
   return { fullName: clean(form.fullName), address: clean(form.address), phone: clean(form.phone) }
 }
 
-export function validateEmailChangeForm({ newEmail, password }, currentEmail) {
+export function validateEmailChangeForm({ newEmail }, currentEmail) {
   const sameEmail = clean(newEmail).toLowerCase() === clean(currentEmail).toLowerCase()
   return collect({
     newEmail: validateEmail(newEmail) || (sameEmail ? 'This is already your email.' : ''),
-    password: password ? '' : 'Please enter your current password.',
   })
 }
 

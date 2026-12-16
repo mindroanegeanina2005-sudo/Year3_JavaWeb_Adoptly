@@ -12,16 +12,15 @@
 //   register({ email, password, fullName, address, phone })   always creates an "adopter"
 //   updateProfile({ fullName, address, phone })        throws Error with a friendly message
 //   Email change, approved from the CURRENT inbox:
-//   requestEmailChange(newEmail, password)   checks the password, then emails an approval link to the current email
-//   confirmEmailChange(newEmail)   run after the link is opened (same browser, within ~5 min): changes the email
+//   requestEmailChange(newEmail)   emails an approval link to the current email
+//   confirmEmailChange(currentEmail, newEmail, password)   run after the link is opened, on any device:
+//                                    checks the password, then changes the email
 //   logout()
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import {
   createUserWithEmailAndPassword,
-  EmailAuthProvider,
   onAuthStateChanged,
-  reauthenticateWithCredential,
   sendEmailVerification,
   signInWithEmailAndPassword,
   signOut,
@@ -124,32 +123,31 @@ export function AuthProvider({ children }) {
     [user],
   )
 
-  const requestEmailChange = useCallback(async (newEmail, password) => {
+  const requestEmailChange = useCallback(async (newEmail) => {
     const current = auth.currentUser
-    try {
-      await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, password))
-    } catch (err) {
-      if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password') {
-        throw new Error('Password is incorrect.')
-      }
-      throw new Error(friendlyAuthError(err))
-    }
     try {
       // Firebase's built-in verification email, used only as a one-time code sent to the current inbox.
       // Firebase's page applies it, then its "Continue" button opens url (ConfirmEmailChangePage).
-      const url = `${window.location.origin}/confirm-email-change?${new URLSearchParams({ newEmail })}`
+      const query = new URLSearchParams({ email: current.email.toLowerCase(), newEmail })
+      const url = `${window.location.origin}/confirm-email-change?${query}`
       await sendEmailVerification(current, { url })
     } catch (err) {
       throw new Error(friendlyAuthError(err))
     }
   }, [])
 
-  // Runs on the page Firebase's "Continue" button opens, in the browser where the user is logged in,
-  // soon after requestEmailChange (Firebase wants a recent login to change the email).
-  const confirmEmailChange = useCallback(async (newEmail) => {
-    const current = auth.currentUser
-    if (!current) {
-      throw new Error('Log in in this browser, then request a new link from your profile.')
+  // Runs on the page Firebase's "Continue" button opens, on any device. The password is always required:
+  // the request itself needs none, so this is what stops someone at an unlocked computer.
+  // Throws an Error with wrongPassword = true so the page can keep its password form open.
+  const confirmEmailChange = useCallback(async (currentEmail, newEmail, password) => {
+    let current
+    try {
+      current = (await signInWithEmailAndPassword(auth, currentEmail, password)).user
+    } catch (err) {
+      if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password') {
+        throw Object.assign(new Error('Password is incorrect.'), { wrongPassword: true })
+      }
+      throw new Error(friendlyAuthError(err))
     }
     try {
       await current.reload()
@@ -165,9 +163,6 @@ export function AuthProvider({ children }) {
       await updateDoc(doc(db, 'users', current.uid), { email: newEmail })
     } catch (err) {
       if (!err?.code) throw err
-      if (err.code === 'auth/requires-recent-login') {
-        throw new Error('The link was opened too late. Request a new one and open it within 5 minutes.')
-      }
       throw new Error(
         err.code === 'auth/email-already-in-use' ? 'Another account already uses this email.' : friendlyAuthError(err),
       )

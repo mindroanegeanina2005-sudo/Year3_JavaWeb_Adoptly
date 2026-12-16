@@ -100,7 +100,7 @@ export default function ProfilePage() {
   )
 }
 
-const EMPTY_EMAIL_FORM = { newEmail: '', password: '' }
+const EMPTY_EMAIL_FORM = { newEmail: '' }
 
 function ChangeEmail({ currentEmail }) {
   const { requestEmailChange } = useAuth()
@@ -134,7 +134,7 @@ function ChangeEmail({ currentEmail }) {
     const newEmail = form.newEmail.trim().toLowerCase()
     setBusy(true)
     try {
-      await requestEmailChange(newEmail, form.password)
+      await requestEmailChange(newEmail)
       setForm(null)
       setSentTo(newEmail)
     } catch (err) {
@@ -150,19 +150,12 @@ function ChangeEmail({ currentEmail }) {
       {sentTo && (
         <p role="status">
           We sent an approval link to your current email, <strong>{currentEmail}</strong>. Open it to approve the
-          change to <strong>{sentTo}</strong>: open it in this browser within 5 minutes, click{' '}
-          <strong>Complete verification</strong>, then <strong>Continue</strong>. Check your spam folder too.
+          change to <strong>{sentTo}</strong>.
         </p>
       )}
       {form ? (
         <form className="form" onSubmit={handleSubmit} noValidate>
           <FormField label="New email" type="email" autoComplete="email" {...field('newEmail')} />
-          <FormField
-            label="Current password"
-            type="password"
-            autoComplete="current-password"
-            {...field('password')}
-          />
           {formError && (
             <p className="form-error" role="alert">
               {formError}
