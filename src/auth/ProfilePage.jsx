@@ -96,6 +96,7 @@ export default function ProfilePage() {
       </button>
 
       <ChangeEmail currentEmail={profile?.email} />
+      <ChangePassword currentEmail={profile?.email} />
     </section>
   )
 }
@@ -182,6 +183,45 @@ function ChangeEmail({ currentEmail }) {
           Change email
         </button>
       )}
+    </>
+  )
+}
+
+function ChangePassword({ currentEmail }) {
+  const { requestPasswordChange } = useAuth()
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleClick() {
+    setError('')
+    setBusy(true)
+    try {
+      await requestPasswordChange()
+      setSent(true)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <h2>Change password</h2>
+      {sent && (
+        <p role="status">
+          We sent a link to <strong>{currentEmail}</strong>. Open it to change your password.
+        </p>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="button" className="btn" onClick={handleClick} disabled={busy}>
+        {busy ? 'Sending…' : 'Change password'}
+      </button>
     </>
   )
 }

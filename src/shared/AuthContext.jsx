@@ -15,6 +15,9 @@
 //   requestEmailChange(newEmail)   emails an approval link to the current email
 //   confirmEmailChange(currentEmail, newEmail, password)   run after the link is opened, on any device:
 //                                    checks the password, then changes the email
+//   Password change, also via a link to the current inbox:
+//   requestPasswordChange()   emails a link to the current email
+//   changePassword(email, oldPassword, newPassword)   run after the link is opened, on any device
 //   logout()
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
@@ -25,6 +28,7 @@ import {
   signInWithEmailAndPassword,
   signOut,
   updateEmail,
+  updatePassword,
 } from 'firebase/auth'
 import { doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
 import { auth, db } from './firebase'
@@ -169,6 +173,41 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
+  const requestPasswordChange = useCallback(async () => {
+    const current = auth.currentUser
+    try {
+      // Same trick as the email change: Firebase's verification email, whose "Continue" opens our page.
+      const url = `${window.location.origin}/change-password?${new URLSearchParams({ email: current.email.toLowerCase() })}`
+      await sendEmailVerification(current, { url })
+    } catch (err) {
+      throw new Error(friendlyAuthError(err))
+    }
+  }, [])
+
+  // Throws an Error with wrongPassword = true so the page can keep its form open.
+  const changePassword = useCallback(async (email, oldPassword, newPassword) => {
+    let current
+    try {
+      current = (await signInWithEmailAndPassword(auth, email, oldPassword)).user
+    } catch (err) {
+      if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password') {
+        throw Object.assign(new Error('Old password is incorrect.'), { wrongPassword: true })
+      }
+      throw new Error(friendlyAuthError(err))
+    }
+    try {
+      await current.reload()
+      // shortcut: same proof as the email change, so an already-verified email passes without the link.
+      if (!current.emailVerified) {
+        throw new Error('Open the link from the email first and click "Complete verification".')
+      }
+      await updatePassword(current, newPassword)
+    } catch (err) {
+      if (!err?.code) throw err
+      throw new Error(friendlyAuthError(err))
+    }
+  }, [])
+
   const logout = useCallback(() => signOut(auth), [])
 
   const value = useMemo(
@@ -181,10 +220,24 @@ export function AuthProvider({ children }) {
       register,
       updateProfile,
       requestEmailChange,
+      requestPasswordChange,
+      changePassword,
       confirmEmailChange,
       logout,
     }),
-    [user, profile, loading, login, register, updateProfile, requestEmailChange, confirmEmailChange, logout],
+    [
+      user,
+      profile,
+      loading,
+      login,
+      register,
+      updateProfile,
+      requestEmailChange,
+      confirmEmailChange,
+      requestPasswordChange,
+      changePassword,
+      logout,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

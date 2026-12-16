@@ -72,6 +72,14 @@ export function validateEmailChangeForm({ newEmail }, currentEmail) {
   })
 }
 
+export function validatePasswordChangeForm({ oldPassword, newPassword }) {
+  return collect({
+    oldPassword: oldPassword ? '' : 'Please enter your old password.',
+    newPassword:
+      validatePassword(newPassword) || (newPassword === oldPassword ? 'The new password must be different.' : ''),
+  })
+}
+
 export function validateLoginForm({ email, password }) {
   return collect({
     email: validateEmail(email),

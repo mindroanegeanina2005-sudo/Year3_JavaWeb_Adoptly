@@ -4,6 +4,7 @@ import {
   normalizeRegisterForm,
   validateLoginForm,
   validateEmailChangeForm,
+  validatePasswordChangeForm,
   validatePhone,
   validateProfileForm,
   validateRegisterForm,
@@ -117,5 +118,21 @@ describe('validateEmailChangeForm', () => {
   it('rejects the current email (any case) and a bad email', () => {
     expect(Object.keys(validateEmailChangeForm({ newEmail: ' ANA@example.com ' }, 'ana@example.com'))).toEqual(['newEmail'])
     expect(Object.keys(validateEmailChangeForm({ newEmail: 'nope' }, 'ana@example.com'))).toEqual(['newEmail'])
+  })
+})
+
+describe('validatePasswordChangeForm', () => {
+  it('accepts an old password and a different valid new one', () => {
+    expect(validatePasswordChangeForm({ oldPassword: 'secret1', newPassword: 'secret2' })).toEqual({})
+  })
+
+  it('flags a missing old password, a short new one, and an unchanged one', () => {
+    expect(Object.keys(validatePasswordChangeForm({ oldPassword: '', newPassword: '123' }))).toEqual([
+      'oldPassword',
+      'newPassword',
+    ])
+    expect(Object.keys(validatePasswordChangeForm({ oldPassword: 'secret1', newPassword: 'secret1' }))).toEqual([
+      'newPassword',
+    ])
   })
 })
