@@ -1,0 +1,229 @@
+/* src/catalog/catalog.css: styling for the adoption catalog and filter bar */
+
+.catalog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.catalog-header h1 {
+  margin: 0 0 0.35rem;
+  font-size: 1.85rem;
+  color: #111827;
+}
+
+.catalog-subtitle {
+  margin: 0;
+  color: #4b5563;
+}
+
+.catalog-notice {
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+  font-size: 0.9rem;
+}
+
+.catalog-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.85rem;
+  padding: 1rem;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.filter-field {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.filter-field input,
+.filter-field select {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #111827;
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.filter-field input:focus,
+.filter-field select:focus {
+  outline: 2px solid #ea580c;
+  outline-offset: 1px;
+  border-color: #ea580c;
+}
+
+.catalog-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0 1.25rem;
+}
+
+.catalog-count {
+  margin: 0;
+  font-size: 0.925rem;
+  color: #4b5563;
+  font-weight: 600;
+}
+
+.catalog-reset-btn {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.875rem;
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 1.15rem;
+}
+
+.pet-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding: 1.2rem;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.pet-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.pet-name {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #111827;
+}
+
+.pet-meta {
+  margin: 0.2rem 0 0;
+  font-size: 0.875rem;
+  color: #6b7280;
+}
+
+.pet-badge {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.pet-summary {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: #374151;
+}
+
+.pet-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  background: #fafafa;
+  border-radius: 8px;
+}
+
+.pet-details dt {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #6b7280;
+}
+
+.pet-details dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+.pet-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.pet-trait {
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  background: #ffedd5;
+  color: #9a3412;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.pet-card-actions {
+  margin-top: auto;
+  padding-top: 0.25rem;
+}
+
+.catalog-empty {
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  background: #ffffff;
+  border: 1px dashed #d1d5db;
+  border-radius: 12px;
+}
+
+.catalog-empty h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.2rem;
+  color: #111827;
+}
+
+.catalog-empty p {
+  margin: 0 0 1rem;
+  color: #4b5563;
+}
+
+.pet-card-image-link {
+  display: block;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f3f4f6;
+}
+
+.pet-card-image {
+  display: block;
+  width: 100%;
+  height: 195px;
+  object-fit: cover;
+  object-position: 50% 22%;
+  border-radius: 8px;
+  background: #f3f4f6;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.pet-card-image-link:hover .pet-card-image,
+.pet-card-image-link:focus-visible .pet-card-image {
+  transform: scale(1.06);
+  box-shadow: 0 8px 18px rgba(17, 24, 39, 0.14);
+}
