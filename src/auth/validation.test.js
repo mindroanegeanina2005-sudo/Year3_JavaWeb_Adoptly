@@ -3,6 +3,7 @@ import {
   normalizeProfileForm,
   normalizeRegisterForm,
   validateLoginForm,
+  validateEmailChangeForm,
   validatePhone,
   validateProfileForm,
   validateRegisterForm,
@@ -105,5 +106,16 @@ describe('validateProfileForm', () => {
       address: valid.address,
       phone: '0712345678',
     })
+  })
+})
+
+describe('validateEmailChangeForm', () => {
+  it('accepts a new email with a password', () => {
+    expect(validateEmailChangeForm({ newEmail: 'new@example.com', password: 'x' }, 'ana@example.com')).toEqual({})
+  })
+
+  it('rejects the current email (any case), a bad email and a missing password', () => {
+    expect(Object.keys(validateEmailChangeForm({ newEmail: ' ANA@example.com ', password: 'x' }, 'ana@example.com'))).toEqual(['newEmail'])
+    expect(Object.keys(validateEmailChangeForm({ newEmail: 'nope', password: '' }, 'ana@example.com'))).toEqual(['newEmail', 'password'])
   })
 })

@@ -11,6 +11,7 @@ const MESSAGES = {
   'auth/weak-password': 'Password must be at least 6 characters.',
   'auth/too-many-requests': 'Too many attempts. Please wait a minute and try again.',
   'auth/network-request-failed': 'Network error. Check your connection.',
+  'auth/operation-not-allowed': 'This action is turned off on the server. Please contact the site admin.',
   'permission-denied': 'The server refused to save your data. Please try again later.',
 }
 

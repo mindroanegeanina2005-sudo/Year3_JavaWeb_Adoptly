@@ -1,10 +1,10 @@
 // src/auth/ProfilePage.jsx
-// Shows the profile from useAuth() and lets the user edit name, address and phone.
+// Shows the profile from useAuth(), lets the user edit name, address and phone, and change their email.
 
 import { useState } from 'react'
 import { useAuth } from '../shared/AuthContext'
 import FormField from './FormField'
-import { normalizeProfileForm, validateProfileForm } from './validation'
+import { normalizeProfileForm, validateEmailChangeForm, validateProfileForm } from './validation'
 
 export default function ProfilePage() {
   // RequireAuth in App.jsx guarantees a logged-in user here.
@@ -94,6 +94,101 @@ export default function ProfilePage() {
       <button type="button" className="btn" onClick={startEditing}>
         Edit profile
       </button>
+
+      <ChangeEmail currentEmail={profile?.email} />
     </section>
+  )
+}
+
+const EMPTY_EMAIL_FORM = { newEmail: '', password: '' }
+
+function ChangeEmail({ currentEmail }) {
+  const { requestEmailChange } = useAuth()
+
+  const [form, setForm] = useState(null) // null = closed
+  const [errors, setErrors] = useState({})
+  const [formError, setFormError] = useState('')
+  const [sentTo, setSentTo] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  function field(name) {
+    return {
+      id: name,
+      value: form[name],
+      error: errors[name],
+      onChange: (event) => {
+        const { value } = event.target
+        setForm((current) => ({ ...current, [name]: value }))
+        setErrors((current) => ({ ...current, [name]: '' }))
+      },
+    }
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setFormError('')
+    const found = validateEmailChangeForm(form, currentEmail)
+    setErrors(found)
+    if (Object.keys(found).length > 0) return
+
+    const newEmail = form.newEmail.trim().toLowerCase()
+    setBusy(true)
+    try {
+      await requestEmailChange(newEmail, form.password)
+      setForm(null)
+      setSentTo(newEmail)
+    } catch (err) {
+      setFormError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <h2>Change email</h2>
+      {sentTo && (
+        <p role="status">
+          We sent an approval link to your current email, <strong>{currentEmail}</strong>. Open it to approve the
+          change to <strong>{sentTo}</strong>: open it in this browser within 5 minutes, click{' '}
+          <strong>Complete verification</strong>, then <strong>Continue</strong>. Check your spam folder too.
+        </p>
+      )}
+      {form ? (
+        <form className="form" onSubmit={handleSubmit} noValidate>
+          <FormField label="New email" type="email" autoComplete="email" {...field('newEmail')} />
+          <FormField
+            label="Current password"
+            type="password"
+            autoComplete="current-password"
+            {...field('password')}
+          />
+          {formError && (
+            <p className="form-error" role="alert">
+              {formError}
+            </p>
+          )}
+          <button type="submit" className="btn" disabled={busy}>
+            {busy ? 'Sending…' : 'Send approval link'}
+          </button>{' '}
+          <button type="button" className="btn" onClick={() => setForm(null)} disabled={busy}>
+            Cancel
+          </button>
+        </form>
+      ) : (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setForm(EMPTY_EMAIL_FORM)
+            setErrors({})
+            setFormError('')
+            setSentTo('')
+          }}
+        >
+          Change email
+        </button>
+      )}
+    </>
   )
 }
