@@ -52,6 +52,34 @@ export function validateRegisterForm(form) {
   })
 }
 
+// Profile edit: the fields a user may change on their own document (not email, not role).
+export function validateProfileForm(form) {
+  return collect({
+    fullName: validateFullName(form.fullName),
+    address: validateAddress(form.address),
+    phone: validatePhone(form.phone),
+  })
+}
+
+export function normalizeProfileForm(form) {
+  return { fullName: clean(form.fullName), address: clean(form.address), phone: clean(form.phone) }
+}
+
+export function validateEmailChangeForm({ newEmail }, currentEmail) {
+  const sameEmail = clean(newEmail).toLowerCase() === clean(currentEmail).toLowerCase()
+  return collect({
+    newEmail: validateEmail(newEmail) || (sameEmail ? 'This is already your email.' : ''),
+  })
+}
+
+export function validatePasswordChangeForm({ oldPassword, newPassword }) {
+  return collect({
+    oldPassword: oldPassword ? '' : 'Please enter your old password.',
+    newPassword:
+      validatePassword(newPassword) || (newPassword === oldPassword ? 'The new password must be different.' : ''),
+  })
+}
+
 export function validateLoginForm({ email, password }) {
   return collect({
     email: validateEmail(email),

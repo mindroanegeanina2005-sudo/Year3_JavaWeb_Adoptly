@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  normalizeProfileForm,
   normalizeRegisterForm,
   validateLoginForm,
+  validateEmailChangeForm,
+  validatePasswordChangeForm,
   validatePhone,
+  validateProfileForm,
   validateRegisterForm,
 } from './validation'
 
@@ -81,5 +85,54 @@ describe('normalizeRegisterForm', () => {
       email: 'ana@example.com',
       password: ' pass word ',
     })
+  })
+})
+
+describe('validateProfileForm', () => {
+  it('accepts a valid profile and ignores email/password', () => {
+    expect(validateProfileForm({ fullName: valid.fullName, address: valid.address, phone: valid.phone })).toEqual({})
+  })
+
+  it('flags bad fields', () => {
+    expect(Object.keys(validateProfileForm({ fullName: 'A', address: 'abc', phone: '12' }))).toEqual([
+      'fullName',
+      'address',
+      'phone',
+    ])
+  })
+
+  it('normalizes to trimmed name, address and phone only', () => {
+    expect(normalizeProfileForm({ ...valid, fullName: '  Ana  ', phone: ' 0712345678 ' })).toEqual({
+      fullName: 'Ana',
+      address: valid.address,
+      phone: '0712345678',
+    })
+  })
+})
+
+describe('validateEmailChangeForm', () => {
+  it('accepts a new email', () => {
+    expect(validateEmailChangeForm({ newEmail: 'new@example.com' }, 'ana@example.com')).toEqual({})
+  })
+
+  it('rejects the current email (any case) and a bad email', () => {
+    expect(Object.keys(validateEmailChangeForm({ newEmail: ' ANA@example.com ' }, 'ana@example.com'))).toEqual(['newEmail'])
+    expect(Object.keys(validateEmailChangeForm({ newEmail: 'nope' }, 'ana@example.com'))).toEqual(['newEmail'])
+  })
+})
+
+describe('validatePasswordChangeForm', () => {
+  it('accepts an old password and a different valid new one', () => {
+    expect(validatePasswordChangeForm({ oldPassword: 'secret1', newPassword: 'secret2' })).toEqual({})
+  })
+
+  it('flags a missing old password, a short new one, and an unchanged one', () => {
+    expect(Object.keys(validatePasswordChangeForm({ oldPassword: '', newPassword: '123' }))).toEqual([
+      'oldPassword',
+      'newPassword',
+    ])
+    expect(Object.keys(validatePasswordChangeForm({ oldPassword: 'secret1', newPassword: 'secret1' }))).toEqual([
+      'newPassword',
+    ])
   })
 })
