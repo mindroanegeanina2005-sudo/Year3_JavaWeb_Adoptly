@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { useAuth } from '../shared/AuthContext'
 import FormField from './FormField'
+import SavedQuizResults from '../quiz/SavedQuizResults'
 import { normalizeProfileForm, validateEmailChangeForm, validateProfileForm } from './validation'
 
 export default function ProfilePage() {
@@ -94,6 +95,8 @@ export default function ProfilePage() {
       <button type="button" className="btn" onClick={startEditing}>
         Edit profile
       </button>
+
+      <SavedQuizResults results={profile?.quizResults} />
 
       <ChangeEmail currentEmail={profile?.email} />
       <ChangePassword currentEmail={profile?.email} />

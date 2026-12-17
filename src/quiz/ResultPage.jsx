@@ -4,49 +4,20 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { collection, getDocs } from 'firebase/firestore'
+import { arrayUnion, collection, doc, getDocs, updateDoc } from 'firebase/firestore'
 import { db } from '../shared/firebase'
-import { TRAITS } from './questions'
+import { useAuth } from '../shared/AuthContext'
+import Radar from './Radar'
 import { primaryPersonality, rankPets } from './matching'
 import { SPECIES } from '../shared/speciesInfo'
 import './quiz.css'
-
-const SIZE = 260
-const CENTER = SIZE / 2
-const RADIUS = 90
-
-function point(i, value) {
-  const angle = (Math.PI / 3) * i - Math.PI / 2 // first trait at the top
-  const r = (value / 10) * RADIUS
-  return [CENTER + r * Math.cos(angle), CENTER + r * Math.sin(angle)]
-}
-
-const polygon = (scores) => TRAITS.map((t, i) => point(i, scores[t]).join(',')).join(' ')
-
-function Radar({ scores, compare }) {
-  return (
-    <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="quiz-radar" role="img" aria-label="Your personality hexagon">
-      {[2.5, 5, 7.5, 10].map((v) => (
-        <polygon key={v} points={polygon(Object.fromEntries(TRAITS.map((t) => [t, v])))} className="radar-grid" />
-      ))}
-      {compare && <polygon points={polygon(compare)} className="radar-compare" />}
-      <polygon points={polygon(scores)} className="radar-you" />
-      {TRAITS.map((t, i) => {
-        const [x, y] = point(i, 12.5)
-        return (
-          <text key={t} x={x} y={y} textAnchor="middle" dominantBaseline="middle" className="radar-label">
-            {t}
-          </text>
-        )
-      })}
-    </svg>
-  )
-}
 
 export default function ResultPage() {
   const scores = useLocation().state?.scores
   const [pets, setPets] = useState(null)
   const [error, setError] = useState('')
+  const { user } = useAuth()
+  const [saveStatus, setSaveStatus] = useState('') // '' | 'saving' | 'saved' | 'error'
 
   useEffect(() => {
     if (!scores) return
@@ -70,6 +41,30 @@ export default function ResultPage() {
   const personality = primaryPersonality(scores)
   const top3 = pets ? rankPets(scores, pets).slice(0, 3) : []
   const label = (value) => SPECIES.find((s) => s.value === value)?.label ?? value
+
+  // Only ids and small fields: pet photos can be large data URLs (Firestore docs max 1 MB).
+  async function saveResult() {
+    setSaveStatus('saving')
+    try {
+      await updateDoc(doc(db, 'users', user.uid), {
+        // serverTimestamp() is not allowed inside arrays, so the client time is used.
+        quizResults: arrayUnion({
+          personality: personality.name,
+          scores,
+          topMatches: top3.map(({ pet, match }) => ({
+            petId: pet.id,
+            name: pet.name ?? '',
+            species: pet.species ?? '',
+            match,
+          })),
+          savedAt: new Date(),
+        }),
+      })
+      setSaveStatus('saved')
+    } catch {
+      setSaveStatus('error')
+    }
+  }
 
   return (
     <section className="quiz-page">
@@ -106,6 +101,20 @@ export default function ResultPage() {
           )
         })}
       </ol>
+
+      {user && pets && (
+        <p>
+          <button
+            type="button"
+            className="btn"
+            onClick={saveResult}
+            disabled={saveStatus === 'saving' || saveStatus === 'saved'}
+          >
+            {saveStatus === 'saved' ? 'Result saved' : saveStatus === 'saving' ? 'Saving…' : 'Save my result'}
+          </button>
+          {saveStatus === 'error' && <span role="alert"> Could not save your result. Please try again.</span>}
+        </p>
+      )}
 
       <Link to="/quiz" className="quiz-back">
         ← Retake quiz
