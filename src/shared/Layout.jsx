@@ -4,6 +4,7 @@
 
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from './AuthContext'
+import DevAccountSwitcher from './DevAccountSwitcher'
 import './layout.css'
 
 const navClass = ({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')
@@ -21,9 +22,12 @@ export default function Layout() {
     <div className="app">
       <header className="site-header">
         <div className="container header-inner">
-          <NavLink to="/" className="logo">
-            Adoptly
-          </NavLink>
+          <div className="header-left">
+            <NavLink to="/" className="logo">
+              Adoptly
+            </NavLink>
+            {import.meta.env.DEV && <DevAccountSwitcher />}
+          </div>
 
           <nav className="main-nav" aria-label="Main navigation">
             <NavLink to="/" end className={navClass}>
