@@ -96,7 +96,8 @@ No backend server: the browser talks to Firebase directly.
 | Register / login / logout | Done (real Firebase Auth) |
 | Route guards (logged-in only, admin only, guests only) | Done (`src/auth/guards.jsx`) |
 | Admin: add, edit, delete pets, list them | Done (`/admin/pets`, `/admin/pets/new`, `/admin/pets/:id/edit`) |
-| Admin: dashboard, meeting requests | Placeholder |
+| Admin: meeting requests (view, filter, approve / reject / hold) | Done (`/admin/requests`) |
+| Admin: dashboard | Placeholder |
 | Catalog, pet page, species, my requests | Placeholder |
 | Quiz + result, profile page | Placeholder |
 | Emails | Not started |
@@ -108,6 +109,10 @@ No backend server: the browser talks to Firebase directly.
 - **Firestore collections:**
   - `users/{uid}`: `fullName, address, phone, email, role, createdAt`.
   - `pets/{petId}`: `name, species, breed, gender, age, kidsFriendly, activityLevel, aggressionLevel, sociabilityLevel, curiosityLevel, affectionLevel, description, specialNeeds, imageUrls, status, createdAt`. The ids are sequential, taken from `counters/pets`.
+  - `meetingRequests/{requestId}` (auto-generated id): `petId, petName, petSpecies, petBreed, petImage, adopterId, adopterName, adopterEmail, phone, preferredDate, preferredTimeSlot, notes, status, createdAt`, plus `adminReason, reviewedAt`.
+    - `status` is `pending` (default), `approved`, `rejected` or `on_hold`.
+    - `notes` is the adopter's message. `adminReason` is the admin's explanation and can be empty.
+    - `adminReason` and `reviewedAt` appear only after an admin saves a decision.
 - **Images:** Firebase Storage is not enabled (it needs the paid Blaze plan). Pet photos are shrunk to max 800px JPEG and stored as data URLs right inside the pet document (`imageUrls`, the first one is the cover). Keep them few and small: a Firestore document has a 1 MB limit.
 - **Dropdown values** (species, trait levels, statuses) live in `src/shared/PetOptions.js`. Use them instead of typing strings by hand.
 - **Firestore is in test mode:** there are no real security rules yet, and the rules expire (see Common problems).
