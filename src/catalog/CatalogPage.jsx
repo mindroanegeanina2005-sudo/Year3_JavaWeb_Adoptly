@@ -1,10 +1,11 @@
 // src/catalog/CatalogPage.jsx
 // Route: /pets. Supports search and filtering by species, age, and level traits.
 
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { collection, getDocs } from 'firebase/firestore'
 import { db } from '../shared/firebase'
+import { useAuth } from '../shared/AuthContext'
 import { SPECIES } from '../shared/speciesInfo'
 import './catalog.css'
 
@@ -55,11 +56,45 @@ function getAgeBucket(ageValue) {
   return 'senior'
 }
 
+function mapEnergyScoreToActivity(energyScore) {
+  const num = Number(energyScore)
+  if (!Number.isFinite(num)) return ''
+  if (num <= 2) return 'low'
+  if (num === 3) return 'medium'
+  return 'high'
+}
+
+function normalizeQuizResult(raw) {
+  if (!raw || typeof raw !== 'object') return null
+
+  const fromTopMatches = Array.isArray(raw.topMatches)
+    ? [...new Set(raw.topMatches.map((m) => (m.species || '').toLowerCase()).filter(Boolean))]
+    : []
+
+  const speciesList = Array.isArray(raw.species)
+    ? raw.species.map((s) => String(s).toLowerCase()).filter(Boolean)
+    : raw.species
+      ? [String(raw.species).toLowerCase()]
+      : fromTopMatches
+
+  const activityLevel = raw.activityLevel
+    ? String(raw.activityLevel).toLowerCase()
+    : raw.scores?.energy !== undefined
+      ? mapEnergyScoreToActivity(raw.scores.energy)
+      : ''
+
+  if (speciesList.length === 0 && !activityLevel) return null
+  return { species: speciesList, activityLevel }
+}
+
 export default function CatalogPage() {
+  const location = useLocation()
+  const { profile } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const urlSpecies = searchParams.get('species') || 'all'
   const urlActivity = searchParams.get('activityLevel') || 'all'
+  const fromQuizParam = searchParams.get('fromQuiz') === '1'
 
   const [pets, setPets] = useState([])
   const [loading, setLoading] = useState(true)
@@ -74,6 +109,10 @@ export default function CatalogPage() {
   const [selectedCuriosity, setSelectedCuriosity] = useState('all')
   const [selectedSociability, setSelectedSociability] = useState('all')
 
+  const [quizBanner, setQuizBanner] = useState(null)
+  const [quizSpeciesList, setQuizSpeciesList] = useState([])
+  const appliedQuizKeyRef = useRef('')
+
   const [prevUrlFilters, setPrevUrlFilters] = useState({
     species: urlSpecies,
     activityLevel: urlActivity,
@@ -87,6 +126,63 @@ export default function CatalogPage() {
     setSelectedSpecies(urlSpecies)
     setSelectedActivity(urlActivity)
   }
+
+  useEffect(() => {
+    const stateQuiz = location.state?.quizResult
+    const profileQuiz = profile?.quizResult
+    const shouldApplyQuiz = Boolean(stateQuiz) || fromQuizParam
+
+    if (!shouldApplyQuiz) return
+
+  const latestSavedQuiz =
+    Array.isArray(profile?.quizResults) && profile.quizResults.length > 0
+      ? profile.quizResults[profile.quizResults.length - 1]
+      : null
+  const rawQuiz = stateQuiz ?? profileQuiz ?? latestSavedQuiz
+    const normalized = normalizeQuizResult(rawQuiz)
+    if (!normalized) return
+
+    const source = stateQuiz ? 'state' : 'profile'
+    const applyKey = `${location.key || 'default'}:${source}:${normalized.species.join(',')}:${normalized.activityLevel}`
+    if (appliedQuizKeyRef.current === applyKey) return
+    appliedQuizKeyRef.current = applyKey
+
+    const nextParams = new URLSearchParams(searchParams)
+
+    if (normalized.species.length > 0) {
+      setQuizSpeciesList(normalized.species)
+      if (urlSpecies === 'all') {
+        const primarySpecies = normalized.species[0]
+        setSelectedSpecies(primarySpecies)
+        nextParams.set('species', primarySpecies)
+      }
+    }
+
+    if (normalized.activityLevel && urlActivity === 'all') {
+      setSelectedActivity(normalized.activityLevel)
+      nextParams.set('activityLevel', normalized.activityLevel)
+    }
+
+    if (
+      (nextParams.toString() !== searchParams.toString())
+    ) {
+      setSearchParams(nextParams, { replace: true })
+    }
+
+    setQuizBanner({
+      species: normalized.species,
+      activityLevel: normalized.activityLevel,
+    })
+  }, [
+    location.key,
+    location.state,
+    profile?.quizResult,
+    fromQuizParam,
+    urlSpecies,
+    urlActivity,
+    searchParams,
+    setSearchParams,
+  ])
 
   useEffect(() => {
     let active = true
@@ -132,8 +228,16 @@ export default function CatalogPage() {
       const petCuriosity = (pet.curiosityLevel || '').toLowerCase()
       const petSociability = (pet.sociabilityLevel || '').toLowerCase()
 
-      if (selectedSpecies !== 'all' && petSpecies !== selectedSpecies.toLowerCase()) {
-        return false
+      if (selectedSpecies !== 'all') {
+        const usingMultiQuizSpecies =
+          quizSpeciesList.length > 1 &&
+          selectedSpecies.toLowerCase() === quizSpeciesList[0]
+
+        if (usingMultiQuizSpecies) {
+          if (!quizSpeciesList.includes(petSpecies)) return false
+        } else if (petSpecies !== selectedSpecies.toLowerCase()) {
+          return false
+        }
       }
 
       if (selectedAge !== 'all' && petAgeBucket !== selectedAge) {
@@ -184,6 +288,7 @@ export default function CatalogPage() {
     pets,
     query,
     selectedSpecies,
+    quizSpeciesList,
     selectedAge,
     selectedActivity,
     selectedAffection,
@@ -194,6 +299,7 @@ export default function CatalogPage() {
 
   function handleSpeciesChange(value) {
     setSelectedSpecies(value)
+    setQuizSpeciesList([])
     const next = new URLSearchParams(searchParams)
     if (value === 'all') {
       next.delete('species')
@@ -214,6 +320,19 @@ export default function CatalogPage() {
     setSearchParams(next, { replace: true })
   }
 
+  function clearQuizFilters() {
+    setQuizBanner(null)
+    setQuizSpeciesList([])
+    appliedQuizKeyRef.current = ''
+    setSelectedSpecies('all')
+    setSelectedActivity('all')
+    const next = new URLSearchParams(searchParams)
+    next.delete('fromQuiz')
+    next.delete('species')
+    next.delete('activityLevel')
+    setSearchParams(next, { replace: true })
+  }
+
   function clearAllFilters() {
     setQuery('')
     setSelectedSpecies('all')
@@ -223,6 +342,9 @@ export default function CatalogPage() {
     setSelectedAggression('all')
     setSelectedCuriosity('all')
     setSelectedSociability('all')
+    setQuizSpeciesList([])
+    setQuizBanner(null)
+    appliedQuizKeyRef.current = ''
     setSearchParams({}, { replace: true })
   }
 
@@ -256,6 +378,36 @@ export default function CatalogPage() {
         </div>
       )}
 
+      {quizBanner && (
+        <div className="catalog-notice catalog-quiz-banner" role="status">
+          <span>
+            Showing matches from your quiz
+            {quizBanner.species.length > 0
+              ? ` · species: ${quizBanner.species.join(', ')}`
+              : ''}
+            {quizBanner.activityLevel
+              ? ` · activity: ${quizBanner.activityLevel}`
+              : ''}
+          </span>
+          <div className="catalog-quiz-actions">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={clearQuizFilters}
+            >
+              Clear quiz filters
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setQuizBanner(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="catalog-filters" aria-label="Filter pets">
         <label className="filter-field filter-search">
           <span>Search</span>
@@ -275,10 +427,10 @@ export default function CatalogPage() {
           >
             <option value="all">All species</option>
             {SPECIES.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
+  <option key={item.value} value={item.value}>
+    {item.label}
+  </option>
+))}
           </select>
         </label>
 
@@ -404,16 +556,27 @@ export default function CatalogPage() {
         <div className="catalog-empty">
           <h2>No pets match those filters</h2>
           <p>Try clearing a filter or searching with a broader keyword.</p>
-          <button type="button" className="btn" onClick={clearAllFilters}>
-            Show all pets
-          </button>
+          <div className="catalog-empty-actions">
+            {selectedActivity !== 'all' && selectedSpecies !== 'all' && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => handleActivityChange('all')}
+              >
+                Show all matching species
+              </button>
+            )}
+            <button type="button" className="btn" onClick={clearAllFilters}>
+              Show all pets
+            </button>
+          </div>
         </div>
       ) : (
         <div className="catalog-grid">
           {filteredPets.map((pet) => {
             const speciesMeta = SPECIES.find(
-              (s) => s.id === (pet.species || '').toLowerCase(),
-            )
+  (s) => s.value === (pet.species || '').toLowerCase(),
+)
             const speciesLabel = speciesMeta ? speciesMeta.label : pet.species || 'Pet'
             const ageValue = getPetAgeValue(pet)
             const petImages = getPetImages(pet)
