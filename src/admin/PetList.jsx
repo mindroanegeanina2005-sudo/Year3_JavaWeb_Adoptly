@@ -7,7 +7,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore'
 import { db } from '../shared/firebase'
-import { SPECIES, STATUSES } from '../shared/PetOptions'
+import { STATUSES } from '../shared/PetOptions'
+import { SPECIES } from '../shared/speciesInfo'
+import { petStatusOf } from './requestUtils'
 
 const labelOf = (list, value) => list.find((o) => o.value === value)?.label ?? value
 
@@ -47,7 +49,7 @@ export default function PetList() {
     <ul className="pet-list">
       {pets.map((pet) => {
         const cover = pet.imageUrls?.[0] ?? pet.imageUrl
-        const status = pet.status === 'available' || !pet.status ? 'open' : pet.status
+        const status = petStatusOf(pet)
         return (
           <li key={pet.id} className="pet-row">
             {cover ? (

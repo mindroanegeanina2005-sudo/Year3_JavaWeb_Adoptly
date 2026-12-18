@@ -13,8 +13,8 @@ import {
   AGGRESSION_LEVELS,
   CURIOSITY_LEVELS,
   SOCIABILITY_LEVELS,
-  SPECIES,
 } from '../shared/PetOptions'
+import { SPECIES } from '../shared/speciesInfo'
 import ImageUploader from './ImageUploader'
 
 const TRAITS = [
@@ -41,7 +41,7 @@ const formatPetId = (n) => `Pet${String(n).padStart(5, '0')}`
 
 const emptyForm = {
   name: '',
-  species: SPECIES[0].value,
+  species: 'other',
   breed: '',
   age: 0,
   gender: 'unknown',

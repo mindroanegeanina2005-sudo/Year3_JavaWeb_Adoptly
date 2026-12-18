@@ -1,0 +1,116 @@
+/* src/admin/RequestList.css */
+
+.request-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.request-filters label,
+.admin-decision label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.request-filters label {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.request-filters select,
+.admin-decision select,
+.admin-decision textarea {
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #ffffff;
+  font-weight: 400;
+}
+
+.admin-request {
+  padding: 0.9rem;
+  border: 1px solid #e5e7eb;
+  border-left: 5px solid #d1d5db;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.admin-request-pending { border-left-color: #f59e0b; }
+.admin-request-approved { border-left-color: #10b981; }
+.admin-request-rejected { border-left-color: #ef4444; }
+.admin-request-on_hold { border-left-color: #8b5cf6; }
+
+.request-badge-pending { background: #fef3c7; color: #92400e; }
+.request-badge-approved { background: #d1fae5; color: #065f46; }
+.request-badge-rejected { background: #fee2e2; color: #991b1b; }
+.request-badge-on_hold { background: #ede9fe; color: #5b21b6; }
+.availability-unknown { background: #f3f4f6; color: #4b5563; }
+
+.admin-request-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.admin-request-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-request-title,
+.admin-request-adopter,
+.admin-request-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.admin-request-title { gap: 0.5rem; }
+.admin-request-title h3 { margin: 0; }
+
+.admin-request-adopter {
+  gap: 0.25rem 1rem;
+  margin: 0.35rem 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-request-details {
+  gap: 0.5rem 2rem;
+  margin: 0;
+}
+
+.admin-request-details dt {
+  color: #6b7280;
+  font-size: 0.8rem;
+}
+
+.admin-request-details dd { margin: 0; }
+
+.admin-request-notes {
+  margin: 0.5rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-decision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e5e7eb;
+}
+
+.admin-decision label { flex: 0 1 160px; }
+.admin-decision .admin-decision-reason { flex: 1 1 260px; }
+.admin-decision textarea { resize: vertical; }
+
+@media (max-width: 600px) {
+  .admin-request-info { flex-direction: column; }
+  .admin-decision label { flex-basis: 100%; }
+}
